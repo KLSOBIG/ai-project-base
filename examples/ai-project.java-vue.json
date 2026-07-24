@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "java-vue-project",
+    "description": "Spring Boot + Vue 示例配置"
+  },
+  "context": {
+    "always_include": [
+      "AGENTS.md",
+      "docs/ai-protocol.md",
+      "README.md",
+      "tasks/current.md"
+    ],
+    "roots": [
+      "docs",
+      "tasks",
+      "feedback",
+      "backend/src",
+      "backend/src/test",
+      "frontend/src"
+    ],
+    "exclude_dirs": [
+      ".git",
+      ".ai-work",
+      ".venv",
+      "node_modules",
+      "target",
+      "build",
+      "dist",
+      "coverage"
+    ],
+    "extensions": [
+      ".md",
+      ".json",
+      ".yaml",
+      ".yml",
+      ".java",
+      ".kt",
+      ".js",
+      ".jsx",
+      ".ts",
+      ".tsx",
+      ".vue",
+      ".sql"
+    ],
+    "max_file_bytes": 262144,
+    "top_k": 15,
+    "include_archived_tasks_by_default": false
+  },
+  "verification": {
+    "quick": [
+      "{python} scripts/memory_check.py",
+      "cd backend && mvn -q test",
+      "cd frontend && pnpm lint"
+    ],
+    "full": [
+      "{python} scripts/memory_check.py",
+      "cd backend && mvn -q verify",
+      "cd frontend && pnpm test --if-present",
+      "cd frontend && pnpm build"
+    ],
+    "timeout_seconds": 1800,
+    "stop_on_failure": true
+  },
+  "memory": {
+    "roots": [
+      "AGENTS.md",
+      "README.md",
+      "docs",
+      "tasks",
+      "feedback"
+    ],
+    "required_files": [
+      "AGENTS.md",
+      "docs/ai-protocol.md",
+      "docs/memory-maintenance.md",
+      "docs/architecture.md",
+      "docs/business.md",
+      "docs/operations.md",
+      "tasks/current.md",
+      "feedback/lessons.md",
+      "feedback/known-issues.md"
+    ],
+    "thresholds": {
+      "architecture_max_lines": 1000,
+      "business_max_lines": 1000,
+      "operations_max_lines": 1000,
+      "lessons_max_lines": 800,
+      "generic_max_lines": 1200
+    },
+    "task_archive_on_complete": true,
+    "decision_compression": false,
+    "decision_statuses": [
+      "proposed",
+      "accepted",
+      "superseded",
+      "rejected"
+    ]
+  }
+}

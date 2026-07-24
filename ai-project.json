@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "ai-project-base",
+    "description": "Lightweight local-memory and feedback-loop foundation"
+  },
+  "context": {
+    "always_include": [
+      "AGENTS.md",
+      "docs/ai-protocol.md",
+      "README.md",
+      "tasks/current.md"
+    ],
+    "roots": [
+      "docs",
+      "tasks",
+      "feedback",
+      "src",
+      "tests"
+    ],
+    "exclude_dirs": [
+      ".git",
+      ".ai-work",
+      ".venv",
+      "node_modules",
+      "target",
+      "build",
+      "dist",
+      "coverage"
+    ],
+    "extensions": [
+      ".md",
+      ".txt",
+      ".json",
+      ".toml",
+      ".yaml",
+      ".yml",
+      ".py",
+      ".java",
+      ".kt",
+      ".go",
+      ".rs",
+      ".js",
+      ".jsx",
+      ".ts",
+      ".tsx",
+      ".vue",
+      ".sql",
+      ".sh"
+    ],
+    "max_file_bytes": 262144,
+    "top_k": 12,
+    "include_archived_tasks_by_default": false
+  },
+  "verification": {
+    "quick": [
+      "{python} scripts/memory_check.py",
+      "{python} -m unittest discover -s tests -p 'test_*.py'"
+    ],
+    "full": [
+      "{python} scripts/memory_check.py",
+      "{python} -m unittest discover -s tests -p 'test_*.py'",
+      "{python} -m compileall -q scripts"
+    ],
+    "timeout_seconds": 900,
+    "stop_on_failure": true
+  },
+  "memory": {
+    "roots": [
+      "AGENTS.md",
+      "README.md",
+      "docs",
+      "tasks",
+      "feedback"
+    ],
+    "required_files": [
+      "AGENTS.md",
+      "docs/ai-protocol.md",
+      "docs/memory-maintenance.md",
+      "docs/architecture.md",
+      "docs/business.md",
+      "docs/operations.md",
+      "tasks/current.md",
+      "feedback/lessons.md",
+      "feedback/known-issues.md"
+    ],
+    "thresholds": {
+      "architecture_max_lines": 1000,
+      "business_max_lines": 1000,
+      "operations_max_lines": 1000,
+      "lessons_max_lines": 800,
+      "generic_max_lines": 1200
+    },
+    "task_archive_on_complete": true,
+    "decision_compression": false,
+    "decision_statuses": [
+      "proposed",
+      "accepted",
+      "superseded",
+      "rejected"
+    ]
+  }
+}

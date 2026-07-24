@@ -1,0 +1,36 @@
+{
+  "version": "1.1.0",
+  "managed": [
+    "VERSION",
+    "base-manifest.json",
+    "docs/ai-protocol.md",
+    "docs/memory-maintenance.md",
+    "scripts/_common.py",
+    "scripts/context.py",
+    "scripts/verify.py",
+    "scripts/memory_check.py",
+    "scripts/archive_task.py",
+    "scripts/adopt.py"
+  ],
+  "create_only": [
+    "AGENTS.md",
+    "ai-project.json",
+    "docs/README.md",
+    "docs/architecture.md",
+    "docs/business.md",
+    "docs/operations.md",
+    "docs/decisions/README.md",
+    "docs/decisions/0000-template.md",
+    "tasks/current.md",
+    "tasks/template.md",
+    "tasks/archive/.gitkeep",
+    "feedback/lessons.md",
+    "feedback/known-issues.md",
+    "feedback/runs/README.md",
+    ".github/workflows/ai-project-base.yml"
+  ],
+  "gitignore_block": [
+    "# AI Project Base temporary files",
+    ".ai-work/"
+  ]
+}
