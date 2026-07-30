@@ -65,14 +65,20 @@ def run_command(command: str, root: Path, log_path: Path, timeout: int) -> Comma
     )
 
 
-def write_markdown_summary(path: Path, profile: str, results: list[CommandResult], started_at: str) -> None:
+def write_markdown_summary(
+    path: Path,
+    profile: str,
+    results: list[CommandResult],
+    started_at: str,
+    work_root: str,
+) -> None:
     passed = all(item.exit_code == 0 for item in results)
     lines = [
         f"# 验证记录：{started_at}",
         "",
         f"- Profile：`{profile}`",
         f"- 结果：{'通过' if passed else '失败'}",
-        "- 说明：这里只记录摘要；原始输出保存在 `.ai-work/verify/`，避免把日志和潜在敏感信息提交到 Git。",
+        f"- 说明：这里只记录摘要；原始输出保存在 `{work_root}/verify/`，避免把日志和潜在敏感信息提交到 Git。",
         "",
         "| 命令 | 结果 | 退出码 | 耗时 |",
         "|---|---:|---:|---:|",
@@ -113,7 +119,9 @@ def main(argv: list[str] | None = None) -> int:
     stop_on_failure = bool(verification.get("stop_on_failure", True)) and not args.no_stop
     now = datetime.now()
     stamp = now.strftime("%Y%m%d-%H%M%S")
-    run_dir = root / ".ai-work" / "verify" / stamp
+    v2_layout = int(config.get("schema_version", 1)) >= 2
+    work_root = ".ai/work" if v2_layout else ".ai-work"
+    run_dir = root / work_root / "verify" / stamp
     run_dir.mkdir(parents=True, exist_ok=True)
     results: list[CommandResult] = []
     for index, command in enumerate(commands, 1):
@@ -135,8 +143,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.record:
         project_name = str(config.get("project", {}).get("name", "project"))
-        record = root / "feedback" / "runs" / f"{stamp}-{safe_slug(project_name)}-{safe_slug(args.profile)}.md"
-        write_markdown_summary(record, args.profile, results, now.isoformat(timespec="seconds"))
+        record_root = root / (".ai/project/feedback/runs" if v2_layout else "feedback/runs")
+        record = record_root / f"{stamp}-{safe_slug(project_name)}-{safe_slug(args.profile)}.md"
+        write_markdown_summary(
+            record,
+            args.profile,
+            results,
+            now.isoformat(timespec="seconds"),
+            work_root,
+        )
         print(f"\n验证摘要：{record.relative_to(root).as_posix()}")
     passed = bool(summary["passed"])
     print(f"\n最终结果：{'通过' if passed else '失败'}")

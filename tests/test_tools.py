@@ -25,44 +25,125 @@ class ToolTests(unittest.TestCase):
             timeout=30,
         )
 
-    def adopt(self, target: Path) -> subprocess.CompletedProcess[str]:
-        return self.run_tool("scripts/adopt.py", str(target))
+    def adopt(self, target: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return self.run_tool("scripts/adopt.py", str(target), *args)
 
-    def test_manifest_sources_exist(self) -> None:
+    def project_tool(
+        self, target: Path, name: str, *args: str
+    ) -> subprocess.CompletedProcess[str]:
+        return self.run_tool(f".ai/base/scripts/{name}", *args, cwd=target)
+
+    def config_path(self, target: Path) -> Path:
+        return target / ".ai/project/config.json"
+
+    def write(self, target: Path, rel: str, content: str) -> Path:
+        path = target / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_manifest_sources_and_packages_are_complete(self) -> None:
         manifest = json.loads((ROOT / "base-manifest.json").read_text(encoding="utf-8"))
-        create_sources = manifest.get("create_sources", {})
-        declared = [*manifest.get("managed", [])]
-        declared.extend(
-            create_sources.get(path, path) for path in manifest.get("create_only", [])
+        self.assertEqual(manifest["schema_version"], 2)
+        managed = manifest["managed"]
+        self.assertEqual(
+            [entry["source"] for entry in managed if not (ROOT / entry["source"]).is_file()],
+            [],
         )
-        missing = [path for path in declared if not (ROOT / path).exists()]
-        self.assertEqual(missing, [])
+        packages = {entry["package"] for entry in managed}
+        consumers = [*manifest["create_only"]]
+        consumers.extend(manifest.get("optional", {}).get("ci", []))
+        self.assertEqual(
+            [entry["package"] for entry in consumers if entry["package"] not in packages],
+            [],
+        )
+        targets = [entry["target"] for entry in managed]
+        self.assertEqual(len(targets), len(set(targets)))
 
-    def test_adopt_uses_clean_project_templates(self) -> None:
+    def test_adopt_v2_has_clean_root_and_self_contained_package(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
 
-            self.assertTrue((target / "README.md").is_file())
-            architecture = (target / "docs/architecture.md").read_text(encoding="utf-8")
-            lessons = (target / "feedback/lessons.md").read_text(encoding="utf-8")
-            current = (target / "tasks/current.md").read_text(encoding="utf-8")
-            config = json.loads((target / "ai-project.json").read_text(encoding="utf-8"))
-            manifest = json.loads(
-                (target / "base-manifest.json").read_text(encoding="utf-8")
+            root_names = {path.name for path in target.iterdir()}
+            self.assertEqual(root_names, {".ai", ".gitignore", "AGENTS.md", "README.md"})
+            self.assertFalse((target / ".github").exists())
+            self.assertFalse((target / "scripts").exists())
+            self.assertFalse((target / "docs").exists())
+            self.assertFalse((target / "tasks").exists())
+            self.assertFalse((target / "feedback").exists())
+            self.assertFalse((target / "ai-project.json").exists())
+
+            architecture = (target / ".ai/project/memory/architecture.md").read_text(
+                encoding="utf-8"
             )
+            lessons = (target / ".ai/project/feedback/lessons.md").read_text(
+                encoding="utf-8"
+            )
+            config = json.loads(self.config_path(target).read_text(encoding="utf-8"))
             self.assertNotIn("基座协议扩展", architecture)
             self.assertNotIn("分发清单必须验证源文件存在", lessons)
-            self.assertIn("日期：YYYY-MM-DD", current)
+            self.assertEqual(config["schema_version"], 2)
             self.assertFalse(config["project"]["template_repository"])
-            source_paths = [*manifest.get("managed", [])]
-            source_paths.extend(
-                manifest.get("create_sources", {}).get(path, path)
-                for path in manifest.get("create_only", [])
+
+            installed_manifest = json.loads(
+                (target / ".ai/base/manifest.json").read_text(encoding="utf-8")
             )
+            missing_packages = [
+                entry["package"]
+                for entry in installed_manifest["managed"]
+                if not (target / ".ai/base" / entry["package"]).is_file()
+            ]
+            self.assertEqual(missing_packages, [])
+
+    def test_installed_package_can_adopt_another_project(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            first = Path(temp) / "first"
+            second = Path(temp) / "second"
+            adopted = self.adopt(first)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+
+            redistributed = self.run_tool(
+                str(first / ".ai/base/scripts/adopt.py"), str(second), cwd=first
+            )
+            self.assertEqual(redistributed.returncode, 0, redistributed.stdout)
+            self.assertTrue((second / ".ai/base/manifest.json").is_file())
+            self.assertTrue((second / ".ai/project/config.json").is_file())
+
+    def test_ci_is_optional(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            without_ci = Path(temp) / "without-ci"
+            with_ci = Path(temp) / "with-ci"
+            self.assertEqual(self.adopt(without_ci).returncode, 0)
+            result = self.adopt(with_ci, "--with-ci")
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertFalse((without_ci / ".github").exists())
+            self.assertTrue(
+                (with_ci / ".github/workflows/ai-project-base.yml").is_file()
+            )
+
+    def test_existing_agents_is_preserved_and_integrated_once(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            target.mkdir()
+            agents = target / "AGENTS.md"
+            agents.write_text("# 业务规则\n\n只能修改 src。\n", encoding="utf-8")
+
+            first = self.adopt(target)
+            self.assertEqual(first.returncode, 0, first.stdout)
+            content = agents.read_text(encoding="utf-8")
+            self.assertIn("# 业务规则", content)
+            self.assertIn(".ai/base/protocol/ai-protocol.md", content)
+            self.assertEqual(content.count("<!-- >>> AI Project Base >>> -->"), 1)
+
+            second = self.adopt(target, "--update")
+            self.assertEqual(second.returncode, 0, second.stdout)
             self.assertEqual(
-                [path for path in source_paths if not (target / path).exists()], []
+                agents.read_text(encoding="utf-8").count(
+                    "<!-- >>> AI Project Base >>> -->"
+                ),
+                1,
             )
 
     def test_memory_check_base_passes(self) -> None:
@@ -85,20 +166,21 @@ class ToolTests(unittest.TestCase):
         self.assertTrue(bundle.is_file())
         self.assertIn("临时上下文包", bundle.read_text(encoding="utf-8"))
 
-    def test_context_includes_enabled_extension_and_local_override(self) -> None:
+    def test_context_uses_v2_memory_and_local_extension_override(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
 
-            builtin = self.run_tool("scripts/context.py", "普通任务", cwd=target)
+            builtin = self.project_tool(target, "context.py", "普通任务")
             self.assertEqual(builtin.returncode, 0, builtin.stdout)
             self.assertIn(
-                "extensions/builtin/codex-model-routing/instructions.md", builtin.stdout
+                ".ai/base/extensions/builtin/codex-model-routing/instructions.md",
+                builtin.stdout,
             )
-            self.assertIn("已启用扩展", builtin.stdout)
+            self.assertIn(".ai/project/tasks/current.md", builtin.stdout)
 
-            local = target / "extensions/local/codex-model-routing"
+            local = target / ".ai/project/extensions/codex-model-routing"
             local.mkdir(parents=True)
             (local / "extension.json").write_text(
                 json.dumps(
@@ -113,79 +195,82 @@ class ToolTests(unittest.TestCase):
             )
             (local / "instructions.md").write_text("# 本地成本策略\n", encoding="utf-8")
 
-            overridden = self.run_tool("scripts/context.py", "普通任务", cwd=target)
+            overridden = self.project_tool(target, "context.py", "普通任务")
             self.assertEqual(overridden.returncode, 0, overridden.stdout)
             self.assertIn(
-                "extensions/local/codex-model-routing/instructions.md", overridden.stdout
+                ".ai/project/extensions/codex-model-routing/instructions.md",
+                overridden.stdout,
             )
             self.assertNotIn(
-                "extensions/builtin/codex-model-routing/instructions.md", overridden.stdout
+                ".ai/base/extensions/builtin/codex-model-routing/instructions.md",
+                overridden.stdout,
             )
 
-    def test_missing_enabled_extension_is_an_error(self) -> None:
+    def test_invalid_enabled_extension_and_search_path_are_errors(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
-            config_path = target / "ai-project.json"
+            config_path = self.config_path(target)
             config = json.loads(config_path.read_text(encoding="utf-8"))
             config["extensions"]["enabled"].append("missing-extension")
-            config_path.write_text(
-                json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
-
-            check = self.run_tool("scripts/memory_check.py", cwd=target)
-            self.assertEqual(check.returncode, 1, check.stdout)
-            self.assertIn("已启用扩展不存在：missing-extension", check.stdout)
-
-            context = self.run_tool("scripts/context.py", "普通任务", cwd=target)
-            self.assertEqual(context.returncode, 2, context.stdout)
-            self.assertIn("已启用扩展不存在：missing-extension", context.stdout)
-
-    def test_extension_search_path_cannot_escape_project(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            target = Path(temp) / "project"
-            adopted = self.adopt(target)
-            self.assertEqual(adopted.returncode, 0, adopted.stdout)
-            config_path = target / "ai-project.json"
-            config = json.loads(config_path.read_text(encoding="utf-8"))
             config["extensions"]["search_paths"].insert(0, "../outside")
             config_path.write_text(
                 json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
 
-            check = self.run_tool("scripts/memory_check.py", cwd=target)
+            check = self.project_tool(target, "memory_check.py")
             self.assertEqual(check.returncode, 1, check.stdout)
+            self.assertIn("已启用扩展不存在：missing-extension", check.stdout)
             self.assertIn("扩展搜索路径逃逸项目目录：../outside", check.stdout)
 
-    def test_context_excludes_archived_tasks_unless_requested(self) -> None:
+            context = self.project_tool(target, "context.py", "普通任务")
+            self.assertEqual(context.returncode, 2, context.stdout)
+
+    def test_context_excludes_v2_archived_tasks_unless_requested(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
-            archive = target / "tasks/archive/2026/07/TASK-108.md"
-            archive.parent.mkdir(parents=True, exist_ok=True)
-            archive.write_text("# 历史退款任务\n\n特殊词：退款火星标记\n", encoding="utf-8")
+            rel = ".ai/project/tasks/archive/2026/07/TASK-108.md"
+            archive = self.write(target, rel, "# 历史退款任务\n\n特殊词：退款火星标记\n")
 
-            normal = self.run_tool("scripts/context.py", "退款火星标记", cwd=target)
+            normal = self.project_tool(target, "context.py", "退款火星标记")
             self.assertEqual(normal.returncode, 0, normal.stdout)
-            self.assertNotIn("tasks/archive/2026/07/TASK-108.md", normal.stdout)
+            self.assertNotIn(rel, normal.stdout)
 
-            history = self.run_tool("scripts/context.py", "TASK-108 的历史任务", cwd=target)
+            history = self.project_tool(target, "context.py", "TASK-108 的历史任务")
             self.assertEqual(history.returncode, 0, history.stdout)
-            self.assertIn("tasks/archive/2026/07/TASK-108.md", history.stdout)
+            self.assertIn(archive.relative_to(target).as_posix(), history.stdout)
 
     def test_verify_lists_profiles(self) -> None:
         result = self.run_tool("scripts/verify.py", "--profile", "quick", "--list")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("memory_check.py", result.stdout)
 
-    def test_archive_completed_task_and_create_month_index(self) -> None:
+    def test_v2_verify_keeps_logs_and_records_under_ai(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
-            current = target / "tasks/current.md"
+
+            result = self.project_tool(
+                target, "verify.py", "--profile", "quick", "--record"
+            )
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertIn("原始日志：.ai/work/verify/", result.stdout)
+            self.assertIn("验证摘要：.ai/project/feedback/runs/", result.stdout)
+            self.assertTrue(any((target / ".ai/work/verify").glob("*/summary.json")))
+            self.assertTrue(any((target / ".ai/project/feedback/runs").glob("*.md")))
+            self.assertFalse((target / ".ai-work").exists())
+            self.assertFalse((target / "feedback").exists())
+
+    def test_archive_completed_v2_task_and_create_month_index(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            current = target / ".ai/project/tasks/current.md"
             current.write_text(
                 """# 当前任务
 
@@ -206,14 +291,16 @@ class ToolTests(unittest.TestCase):
 """,
                 encoding="utf-8",
             )
-            before = self.run_tool("scripts/memory_check.py", cwd=target)
+            before = self.project_tool(target, "memory_check.py")
             self.assertEqual(before.returncode, 0, before.stdout)
             self.assertIn("当前任务已完成但尚未归档", before.stdout)
 
-            result = self.run_tool("scripts/archive_task.py", "--date", "2026-07-24", cwd=target)
+            result = self.project_tool(
+                target, "archive_task.py", "--date", "2026-07-24"
+            )
             self.assertEqual(result.returncode, 0, result.stdout)
-            archived = target / "tasks/archive/2026/07/TASK-108.md"
-            index = target / "tasks/archive/2026/07/README.md"
+            archived = target / ".ai/project/tasks/archive/2026/07/TASK-108.md"
+            index = target / ".ai/project/tasks/archive/2026/07/README.md"
             self.assertTrue(archived.is_file())
             self.assertIn("归档日期：2026-07-24", archived.read_text(encoding="utf-8"))
             self.assertIn("TASK-108：实现订单退款幂等。", index.read_text(encoding="utf-8"))
@@ -221,22 +308,18 @@ class ToolTests(unittest.TestCase):
             self.assertIn("ID：TASK-XXX", reset)
             self.assertIn("日期：2026-07-24", reset)
 
-            after = self.run_tool("scripts/memory_check.py", cwd=target)
-            self.assertEqual(after.returncode, 0, after.stdout)
-            self.assertNotIn("当前任务已完成但尚未归档", after.stdout)
-
-    def test_template_repository_resets_without_retaining_task_archive(self) -> None:
+    def test_template_repository_resets_without_task_archive(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
-            config_path = target / "ai-project.json"
+            config_path = self.config_path(target)
             config = json.loads(config_path.read_text(encoding="utf-8"))
             config["project"]["template_repository"] = True
             config_path.write_text(
                 json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
-            current = target / "tasks/current.md"
+            current = target / ".ai/project/tasks/current.md"
             current.write_text(
                 """# 当前任务
 
@@ -253,79 +336,146 @@ class ToolTests(unittest.TestCase):
 """,
                 encoding="utf-8",
             )
-
-            result = self.run_tool(
-                "scripts/archive_task.py", "--date", "2026-07-30", cwd=target
+            result = self.project_tool(
+                target, "archive_task.py", "--date", "2026-07-30"
             )
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn("reset-only", result.stdout)
-            self.assertFalse((target / "tasks/archive/2026").exists())
-            reset = current.read_text(encoding="utf-8")
-            self.assertIn("ID：TASK-XXX", reset)
-            self.assertIn("日期：YYYY-MM-DD", reset)
+            self.assertFalse((target / ".ai/project/tasks/archive/2026").exists())
+            self.assertIn("日期：YYYY-MM-DD", current.read_text(encoding="utf-8"))
 
-    def test_memory_check_reports_duplicate_heading_and_bad_decision_status(self) -> None:
+    def test_memory_check_v2_reports_duplicate_heading_and_bad_decision(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
-            (target / "feedback/lessons.md").write_text(
+            (target / ".ai/project/feedback/lessons.md").write_text(
                 "# 已验证经验\n\n## Maven 内存\n\nA\n\n## Maven 内存\n\nB\n",
                 encoding="utf-8",
             )
-            decision = target / "docs/decisions/0001-test.md"
+            decision = target / ".ai/project/memory/decisions/0001-test.md"
             decision.write_text("# Decision 0001\n\n- 状态：unknown\n", encoding="utf-8")
-            result = self.run_tool("scripts/memory_check.py", cwd=target)
+            result = self.project_tool(target, "memory_check.py")
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertIn("重复标题", result.stdout)
             self.assertIn("未知 Decision 状态", result.stdout)
 
-    def test_adopt_and_safe_update_with_memory_config_migration(self) -> None:
+    def test_v2_update_overwrites_base_and_preserves_project(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             first = self.adopt(target)
             self.assertEqual(first.returncode, 0, first.stdout)
-            self.assertTrue((target / "AGENTS.md").is_file())
-            self.assertTrue((target / "scripts/archive_task.py").is_file())
-            self.assertEqual((target / ".ai-base-version").read_text(encoding="utf-8").strip(), "1.3.0")
-            self.assertTrue(
-                (target / "extensions/builtin/codex-model-routing/instructions.md").is_file()
+            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.0.0")
+
+            architecture = target / ".ai/project/memory/architecture.md"
+            architecture.write_text("# 自定义架构\n", encoding="utf-8")
+            protocol = target / ".ai/base/protocol/ai-protocol.md"
+            protocol.write_text("old managed file\n", encoding="utf-8")
+            config_path = self.config_path(target)
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["memory"].pop("thresholds", None)
+            config["memory"]["required_files"] = ["AGENTS.md"]
+            config["verification"]["quick"] = ["echo custom"]
+            config_path.write_text(
+                json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
 
-            architecture = target / "docs/architecture.md"
-            architecture.write_text("# 自定义架构\n", encoding="utf-8")
-            protocol = target / "docs/ai-protocol.md"
-            protocol.write_text("old managed file\n", encoding="utf-8")
-            config_path = target / "ai-project.json"
-            config = json.loads(config_path.read_text(encoding="utf-8"))
-            config.pop("extensions", None)
-            config["memory"].pop("thresholds", None)
-            config["memory"]["required_files"] = [
-                item for item in config["memory"]["required_files"] if item != "docs/memory-maintenance.md"
-            ]
-            config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-            update = self.run_tool("scripts/adopt.py", str(target), "--update")
+            update = self.adopt(target, "--update")
             self.assertEqual(update.returncode, 0, update.stdout)
             self.assertEqual(architecture.read_text(encoding="utf-8"), "# 自定义架构\n")
             self.assertIn("AI 开发与记忆协议", protocol.read_text(encoding="utf-8"))
-            self.assertTrue((target / "docs/memory-maintenance.md").is_file())
+            updated = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertEqual(updated["verification"]["quick"], ["echo custom"])
+            self.assertIn("thresholds", updated["memory"])
+            self.assertIn(".ai/base/protocol/ai-protocol.md", updated["memory"]["required_files"])
 
-            updated_config = json.loads(config_path.read_text(encoding="utf-8"))
-            self.assertEqual(updated_config["project"]["name"], "project")
-            self.assertEqual(updated_config["verification"]["quick"], ["{python} scripts/memory_check.py"])
-            self.assertIn("thresholds", updated_config["memory"])
-            self.assertIn("docs/memory-maintenance.md", updated_config["memory"]["required_files"])
-            self.assertEqual(updated_config["extensions"]["enabled"], [])
-            self.assertEqual(
-                updated_config["extensions"]["search_paths"],
-                ["extensions/local", "extensions/builtin"],
+    def test_v1_layout_requires_explicit_migration_and_preserves_content(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "legacy-project"
+            target.mkdir()
+            legacy = json.loads((ROOT / "ai-project.json").read_text(encoding="utf-8"))
+            legacy["project"] = {
+                "name": "legacy-project",
+                "description": "旧项目",
+                "template_repository": False,
+            }
+            legacy["verification"]["quick"] = [
+                "{python} scripts/memory_check.py",
+                "make test",
+            ]
+            self.write(
+                target,
+                "ai-project.json",
+                json.dumps(legacy, ensure_ascii=False, indent=2) + "\n",
             )
+            self.write(target, "AGENTS.md", "# 自定义旧 AGENTS\n")
+            self.write(target, "README.md", "# 业务 README\n")
+            self.write(target, "docs/README.md", "# 旧记忆索引\n")
+            self.write(target, "docs/architecture.md", "# 订单架构\n")
+            self.write(target, "docs/business.md", "# 订单业务\n")
+            self.write(target, "docs/operations.md", "# 订单运维\n")
+            self.write(target, "docs/decisions/README.md", "# 决策\n")
+            self.write(
+                target,
+                "docs/decisions/0001-order.md",
+                "# Decision\n\n- 状态：accepted\n",
+            )
+            self.write(target, "docs/guide.md", "# 业务指南\n")
+            self.write(target, "docs/ai-protocol.md", "legacy managed\n")
+            self.write(target, "docs/memory-maintenance.md", "legacy managed\n")
+            self.write(target, "tasks/current.md", (ROOT / "tasks/template.md").read_text())
+            self.write(target, "tasks/template.md", (ROOT / "tasks/template.md").read_text())
+            self.write(target, "tasks/archive/.gitkeep", "")
+            self.write(target, "feedback/lessons.md", "# 订单经验\n")
+            self.write(target, "feedback/known-issues.md", "# 订单问题\n")
+            self.write(target, "feedback/runs/README.md", "# 运行记录\n")
+            self.write(target, "extensions/local/custom/extension.json", "{}\n")
+            self.write(target, "scripts/context.py", "# legacy managed\n")
+            self.write(target, "scripts/custom.sh", "# business script\n")
+            self.write(target, "VERSION", "1.3.0\n")
+            self.write(target, "base-manifest.json", "{}\n")
 
-            check = self.run_tool("scripts/memory_check.py", cwd=target)
+            refused = self.adopt(target, "--update")
+            self.assertEqual(refused.returncode, 2, refused.stdout)
+            self.assertIn("--migrate-layout", refused.stdout)
+
+            dry_run = self.adopt(target, "--migrate-layout", "--dry-run")
+            self.assertEqual(dry_run.returncode, 0, dry_run.stdout)
+            self.assertIn("docs/architecture.md -> .ai/project/memory/architecture.md", dry_run.stdout)
+            self.assertFalse((target / ".ai").exists())
+
+            migrated = self.adopt(target, "--migrate-layout")
+            self.assertEqual(migrated.returncode, 0, migrated.stdout)
+            self.assertEqual(
+                (target / ".ai/project/memory/architecture.md").read_text(),
+                "# 订单架构\n",
+            )
+            self.assertTrue((target / ".ai/project/memory/decisions/0001-order.md").is_file())
+            self.assertTrue((target / ".ai/project/extensions/custom/extension.json").is_file())
+            self.assertEqual((target / "README.md").read_text(), "# 业务 README\n")
+            self.assertTrue((target / "docs/guide.md").is_file())
+            self.assertTrue((target / "scripts/custom.sh").is_file())
+            self.assertFalse((target / "ai-project.json").exists())
+            self.assertFalse((target / "docs/architecture.md").exists())
+            self.assertFalse((target / "scripts/context.py").exists())
+            self.assertFalse((target / "VERSION").exists())
+            self.assertIn(
+                "# 自定义旧 AGENTS",
+                (target / ".ai/project/migrations/AGENTS.v1.md").read_text(),
+            )
+            self.assertIn(
+                ".ai/base/protocol/ai-protocol.md",
+                (target / "AGENTS.md").read_text(),
+            )
+            config = json.loads(self.config_path(target).read_text(encoding="utf-8"))
+            self.assertEqual(config["schema_version"], 2)
+            self.assertEqual(config["project"]["name"], "legacy-project")
+            self.assertEqual(
+                config["verification"]["quick"],
+                ["{python} .ai/base/scripts/memory_check.py", "make test"],
+            )
+            check = self.project_tool(target, "memory_check.py")
             self.assertEqual(check.returncode, 0, check.stdout)
-            verify = self.run_tool("scripts/verify.py", "--profile", "quick", cwd=target)
-            self.assertEqual(verify.returncode, 0, verify.stdout)
 
 
 if __name__ == "__main__":

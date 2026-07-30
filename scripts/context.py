@@ -108,7 +108,7 @@ def build_matches(root: Path, query: str) -> list[Match]:
         if text is None:
             continue
         rel = relative_path(path, root)
-        if rel.startswith("tasks/archive/") and not include_archived and not query_requests_archive:
+        if "/tasks/archive/" in f"/{rel}" and not include_archived and not query_requests_archive:
             continue
         match = rank_file(path, rel, text, query, query_tokens)
         if rel in always_set:
@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
     if not matches:
-        print("没有找到相关文件。请检查 ai-project.json 的 context 配置。")
+        print("没有找到相关文件。请检查项目配置中的 context 设置。")
         return 1
     print(f"项目：{root}")
     print(f"任务：{args.query}")

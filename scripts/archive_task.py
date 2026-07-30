@@ -81,8 +81,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
 
-    current_path = root / "tasks/current.md"
-    template_path = root / "tasks/template.md"
+    memory = config.get("memory", {})
+    current_path = root / str(memory.get("task_current", "tasks/current.md"))
+    template_path = root / str(memory.get("task_template", "tasks/template.md"))
+    archive_root = root / str(memory.get("task_archive_root", "tasks/archive"))
     text = read_text(current_path)
     template = read_text(template_path)
     if text is None:
@@ -119,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
 
     year = f"{archived_date.year:04d}"
     month = f"{archived_date.month:02d}"
-    archive_dir = root / "tasks/archive" / year / month
+    archive_dir = archive_root / year / month
     safe_id = re.sub(r"[^A-Za-z0-9._-]+", "-", task_id).strip("-") or "task"
     archive_path = archive_dir / f"{safe_id}.md"
     index_path = archive_dir / "README.md"

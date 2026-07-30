@@ -11,11 +11,11 @@
 本项目已接入 AI Project Base。开始任务前先阅读 `AGENTS.md`，并使用以下命令获取最小必要上下文：
 
 ```bash
-python3 scripts/context.py "当前任务描述"
+python3 .ai/base/scripts/context.py "当前任务描述"
 ```
 
 修改后执行：
 
 ```bash
-python3 scripts/verify.py --profile quick
+python3 .ai/base/scripts/verify.py --profile quick
 ```

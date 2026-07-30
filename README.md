@@ -2,181 +2,157 @@
 
 一个轻量、可复制、与具体模型无关的 AI 可维护项目基座。
 
-它不实现新的 Agent 平台，也不要求数据库、向量库或常驻服务。核心只有：
+它是协议依赖，不是业务运行时依赖，也不是 Agent 编排平台。接入后，业务项目根目录只增加一个 AI 入口；协议、工具、项目记忆和临时文件集中在 `.ai/`。
 
-- `AGENTS.md`：约束任何 AI 的开发行为；
-- Markdown：保存架构、业务、决策、经验和任务五类项目记忆；
-- Git：保存记忆变化历史并提供审计与回退；
-- `context.py`：帮助 AI 找到与任务最相关的本地上下文；
-- `verify.py`：为任何 AI 提供唯一、稳定的验证入口；
-- `memory_check.py`：检测密钥、坏链接、膨胀、重复和记忆结构问题；
-- `archive_task.py`：确定性归档已完成任务并维护月度索引。
-- `extensions/`：按项目显式启用的场景化协议扩展。
+## v2 布局
 
-## 设计定位
+```text
+project/
+├── AGENTS.md                 唯一的 AI 根目录入口
+├── README.md                 业务项目自己的说明
+├── src/                      业务代码
+└── .ai/
+    ├── base/                 基座托管，更新时允许覆盖
+    │   ├── VERSION
+    │   ├── manifest.json
+    │   ├── protocol/
+    │   ├── scripts/
+    │   ├── extensions/
+    │   └── templates/
+    ├── project/              当前项目拥有，普通更新永不覆盖
+    │   ├── config.json
+    │   ├── memory/
+    │   ├── tasks/
+    │   ├── feedback/
+    │   └── extensions/
+    └── work/                 临时日志和上下文，Git 忽略
+```
 
-这是一个**协议依赖**，不是业务运行时依赖。每个业务项目复制一份协议和工具，项目即使脱离本仓库也能独立开发和维护。
+| 目录 | 所有者 | 更新策略 |
+|---|---|---|
+| `.ai/base/` | AI Project Base | `--update` 覆盖到新版本 |
+| `.ai/project/` | 业务项目 | 只补充缺失配置，不覆盖记忆和自定义值 |
+| `.ai/work/` | 本地执行 | 可随时删除，不提交 |
+| 根目录其他文件 | 业务项目 | 基座不管理 |
 
-AI 负责理解、规划、编码、测试、修复和语义记忆维护；脚本只做确定性、重复性操作。普通开发、普通记忆更新和记忆整理默认自治，只有生产数据、生产发布、密钥权限、不可逆外部写入等高危操作需要人工批准。
+内置扩展位于 `.ai/base/extensions/`，本地扩展位于 `.ai/project/extensions/`。新项目默认不会创建 `.github/` 工作流。
 
 ## 五类记忆
 
-| 类型 | 位置 | 维护策略 |
+| 类型 | v2 位置 | 维护策略 |
 |---|---|---|
-| 架构 | `docs/architecture.md` | 保存当前事实，过大时由 AI 拆分和去除失效内容 |
-| 业务 | `docs/business.md` | 保存当前规则、例外和不变量 |
-| 决策 | `docs/decisions/` | 一个 ADR 一个文件，不压缩，失效时标记替代关系 |
-| 经验 | `feedback/lessons.md` | 只保存已验证根因，重复时由 AI 合并 |
-| 任务 | `tasks/current.md` | 完成后按年月归档，不做统一语义压缩 |
-
-完整规则见 `docs/memory-maintenance.md`。
+| 架构 | `.ai/project/memory/architecture.md` | 保存当前事实，过大时按模块拆分 |
+| 业务 | `.ai/project/memory/business.md` | 保存当前规则、例外和不变量 |
+| 决策 | `.ai/project/memory/decisions/` | 一个 ADR 一个文件，保留替代关系 |
+| 经验 | `.ai/project/feedback/lessons.md` | 只保存已验证、可复用的根因 |
+| 任务 | `.ai/project/tasks/current.md` | 完成后按年月归档 |
 
 ## 环境要求
 
-- Python 3.11+（仅使用标准库）；
-- Git（推荐，但不是脚本运行的硬依赖）；
-- 项目自身的构建工具，例如 Maven、Gradle、pnpm 或 npm。
+- Python 3.11+，仅使用标准库；
+- Git，推荐但不是脚本硬依赖；
+- 项目自身的构建工具。
 
 ## 新项目接入
 
-```bash
-python3 scripts/adopt.py /path/to/new-project
-```
-
-接入已有项目同样使用该命令。脚本不会覆盖已有的项目记忆文件。
-
-更新基座提供的公共协议和脚本：
+不要克隆本仓库作为业务项目目录。先创建正常业务项目，再从基座仓库执行：
 
 ```bash
-python3 scripts/adopt.py /path/to/project --update
+python3 /path/to/ai-project-base/scripts/adopt.py /path/to/project
 ```
 
-更新只覆盖 `base-manifest.json` 中的 `managed` 文件，不覆盖项目自己的 `AGENTS.md`、架构、业务、任务和经验。升级时会向 `ai-project.json` 补充缺失的记忆配置，但不会覆盖项目已有值。
+安装 GitHub Actions 验证工作流：
 
-基座还会分发内置协议扩展。新项目继承基座默认启用项；已有项目执行 `--update` 时只获得扩展文件和配置结构，不会静默启用新扩展。项目自定义扩展放在 `extensions/local/`，不会被基座覆盖。详见 `extensions/README.md`。
+```bash
+python3 /path/to/ai-project-base/scripts/adopt.py /path/to/project --with-ci
+```
 
-新项目的 README、架构、业务、运维、任务和反馈文件来自 `templates/project/` 的干净骨架，不会复制基座自身的开发记录。`base-manifest.json.create_sources` 维护目标路径与模板源的映射。
+接入已有业务项目同样使用该命令。已存在的 `AGENTS.md` 不会被覆盖，安装器只追加一个可辨识且幂等的基座入口块；`README.md` 和 `.ai/project/` 文件也不会被覆盖。
 
-## 接入后第一步
+## 更新基座
 
-1. 修改 `ai-project.json` 中的项目名和验证命令；Java + Vue 项目可参考 `examples/ai-project.java-vue.json`；
-2. 填写 `docs/architecture.md`、`docs/business.md` 和 `docs/operations.md`；
-3. 在 `tasks/current.md` 写入第一个任务；
-4. 对 AI 说：`先阅读 AGENTS.md，再开始任务。`
+使用新版基座仓库更新：
+
+```bash
+python3 /path/to/new-ai-project-base/scripts/adopt.py /path/to/project --update
+```
+
+更新只替换 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失的配置结构。项目记忆、任务、反馈、本地扩展和业务文件保持不变。
+
+已安装的 `.ai/base` 是自包含包，可以用于接入另一个项目；更新当前项目本身时应使用外部的新版本基座作为源，避免用目录内部文件覆盖自身。
+
+## 从 v1 平铺布局迁移
+
+旧项目若根目录存在 `ai-project.json`，安装器不会静默混装。先预览：
+
+```bash
+python3 /path/to/ai-project-base/scripts/adopt.py /path/to/project --migrate-layout --dry-run
+```
+
+确认后执行：
+
+```bash
+python3 /path/to/ai-project-base/scripts/adopt.py /path/to/project --migrate-layout
+```
+
+迁移流程：
+
+1. 安装并验证 `.ai/base/`；
+2. 复制旧架构、业务、运维、Decision、任务、反馈和本地扩展到 `.ai/project/`；
+3. 将旧配置转换为 schema v2；
+4. 备份旧 `AGENTS.md` 和 `ai-project.json` 到 `.ai/project/migrations/`；
+5. 校验关键目标存在后，清理已知旧基座文件；
+6. 保留 README、源码、未知文档和自定义脚本。
 
 ## 日常工作流
 
-```text
-读取 AGENTS.md 和相关记忆
-        ↓
-更新 tasks/current.md 中的计划
-        ↓
-修改代码和测试
-        ↓
-python3 scripts/verify.py --profile quick
-        ↓
-失败则分析、修复并再次验证
-        ↓
-按需执行 full 验证
-        ↓
-对照五类记忆完成收口
-        ↓
-将任务状态设为完成
-        ↓
-python3 scripts/archive_task.py
-```
-
-查找任务相关上下文：
+查找最相关上下文：
 
 ```bash
-python3 scripts/context.py "实现订单退款幂等"
-python3 scripts/context.py "实现订单退款幂等" --bundle .ai-work/context.md
+python3 .ai/base/scripts/context.py "实现订单退款幂等"
+python3 .ai/base/scripts/context.py "实现订单退款幂等" --bundle .ai/work/context.md
 ```
 
-历史任务默认不参与日常检索。需要追溯时可查询任务 ID 或明确写“历史任务/归档”：
+执行验证：
 
 ```bash
-python3 scripts/context.py "TASK-108 的历史决策"
+python3 .ai/base/scripts/verify.py --profile quick
+python3 .ai/base/scripts/verify.py --profile full --record
 ```
 
-检查长期记忆：
+完成任务后归档：
 
 ```bash
-python3 scripts/memory_check.py
+python3 .ai/base/scripts/archive_task.py
 ```
 
-任务完成后归档：
+验证原始日志写入 `.ai/work/verify/`；`--record` 摘要写入 `.ai/project/feedback/runs/`。
 
-```bash
-python3 scripts/archive_task.py
-```
+## 更新边界
 
-执行统一验证：
+- `managed` 文件全部安装到 `.ai/base/`，可以安全覆盖；
+- `create_only` 文件安装到根入口或 `.ai/project/`，已有文件默认保留；
+- `--force` 会覆盖 create-only 文件，只用于明确的重建场景；
+- `--dry-run` 不创建、修改或删除文件；
+- 模板源路径、安装目标和迁移路径都限制在对应项目目录内；
+- v1 迁移先复制和校验，再清理已知文件。
 
-```bash
-python3 scripts/verify.py --profile quick
-python3 scripts/verify.py --profile full --record
-```
+## 基座源码仓库
 
-`--record` 会在 `feedback/runs/` 写入一次可提交的验证摘要；普通执行日志存放在被 Git 忽略的 `.ai-work/verify/`。
-
-## 自动整理的边界
-
-本基座不会用 Python 自动摘要或重写正式记忆：
-
-- Python 检测文件过大、重复标题、Decision 状态和已完成未归档任务；
-- Python 自动归档任务并生成索引；
-- AI 根据项目语义自主合并、拆分和修正架构、业务与经验；
-- 决策不压缩，Git 保存整理前的历史。
-
-默认阈值位于 `ai-project.json`，超过阈值只产生提示，不会截断文件。
-
-## 目录说明
-
-```text
-AGENTS.md                    AI 入口与项目级规则
-ai-project.json              上下文、验证和记忆阈值配置
-docs/ai-protocol.md          基座维护的通用 AI 工作协议
-docs/memory-maintenance.md   五类记忆的维护策略
-docs/architecture.md         当前有效架构事实
-docs/business.md             当前有效业务事实
-docs/operations.md           部署、运维和故障处理事实
-docs/decisions/              重要且长期有效的决策记录
-tasks/current.md             当前任务、计划和验证状态
-tasks/archive/               已完成任务按年月归档
-feedback/lessons.md          已验证且可复用的经验
-feedback/known-issues.md      未解决问题和证据
-templates/project/           新项目使用的干净 create-only 文件骨架
-extensions/README.md          协议扩展格式与启用方式
-extensions/builtin/           基座托管的可选扩展
-extensions/local/             项目自主管理的扩展
-scripts/context.py           相关上下文检索
-scripts/verify.py            统一验证入口
-scripts/memory_check.py      记忆质量和维护触发检查
-scripts/archive_task.py      已完成任务归档和索引
-scripts/adopt.py             将基座接入其他项目
-.ai-work/                    临时上下文与执行日志，不提交 Git
-```
-
-## 基座自身验证
+本仓库本身保留展开的源码布局，方便开发和测试；这不是下游安装布局。
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_*.py'
 python3 scripts/verify.py --profile full
 ```
 
-基座源仓库设置了 `project.template_repository: true`。完成基座维护任务时，`archive_task.py` 只重置当前任务；长期结果由 Git、CHANGELOG、Decision 和对应的当前事实保存。接入后的普通项目会自动设置为 `false` 并正常保留任务归档。
+基座源码仓库设置 `project.template_repository: true`，完成任务时只重置当前任务。长期演进由 Git、CHANGELOG、Decision、架构和经验保存。
 
 ## 不包含的内容
 
-本基座刻意不包含：
-
 - Agent 编排平台或常驻插件运行时；
-- 数据库或向量数据库；
-- 后台记忆摘要服务；
-- 任务状态机；
-- 记忆审批中心；
+- 数据库、向量数据库或后台摘要服务；
 - 自动生产部署；
-- 对某个模型厂商的 SDK 依赖。
-
-可选扩展可以指导现有 Agent 能力，但不提供任务队列、调度服务或执行器。只有实际出现规模问题时，再引入语义索引、多 Agent 锁、集中知识库或更严格的审计系统。
+- 全局 pip/npm 安装要求；
+- Git submodule；
+- 对某个模型厂商 SDK 的运行时依赖。

@@ -1,27 +1,37 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "project": {
     "name": "java-vue-project",
-    "description": "Spring Boot + Vue 示例配置"
+    "description": "Spring Boot + Vue 示例配置",
+    "template_repository": false
+  },
+  "extensions": {
+    "enabled": [
+      "codex-model-routing"
+    ],
+    "search_paths": [
+      ".ai/project/extensions",
+      ".ai/base/extensions/builtin"
+    ],
+    "settings": {}
   },
   "context": {
     "always_include": [
       "AGENTS.md",
-      "docs/ai-protocol.md",
       "README.md",
-      "tasks/current.md"
+      ".ai/base/protocol/ai-protocol.md",
+      ".ai/project/tasks/current.md"
     ],
     "roots": [
-      "docs",
-      "tasks",
-      "feedback",
+      ".ai/project/memory",
+      ".ai/project/tasks",
+      ".ai/project/feedback",
       "backend/src",
       "backend/src/test",
       "frontend/src"
     ],
     "exclude_dirs": [
       ".git",
-      ".ai-work",
       ".venv",
       "node_modules",
       "target",
@@ -49,12 +59,12 @@
   },
   "verification": {
     "quick": [
-      "{python} scripts/memory_check.py",
+      "{python} .ai/base/scripts/memory_check.py",
       "cd backend && mvn -q test",
       "cd frontend && pnpm lint"
     ],
     "full": [
-      "{python} scripts/memory_check.py",
+      "{python} .ai/base/scripts/memory_check.py",
       "cd backend && mvn -q verify",
       "cd frontend && pnpm test --if-present",
       "cd frontend && pnpm build"
@@ -66,21 +76,25 @@
     "roots": [
       "AGENTS.md",
       "README.md",
-      "docs",
-      "tasks",
-      "feedback"
+      ".ai/project/memory",
+      ".ai/project/tasks",
+      ".ai/project/feedback"
     ],
     "required_files": [
       "AGENTS.md",
-      "docs/ai-protocol.md",
-      "docs/memory-maintenance.md",
-      "docs/architecture.md",
-      "docs/business.md",
-      "docs/operations.md",
-      "tasks/current.md",
-      "feedback/lessons.md",
-      "feedback/known-issues.md"
+      "README.md",
+      ".ai/base/protocol/ai-protocol.md",
+      ".ai/base/protocol/memory-maintenance.md",
+      ".ai/project/memory/architecture.md",
+      ".ai/project/memory/business.md",
+      ".ai/project/memory/operations.md",
+      ".ai/project/tasks/current.md",
+      ".ai/project/feedback/lessons.md",
+      ".ai/project/feedback/known-issues.md"
     ],
+    "task_current": ".ai/project/tasks/current.md",
+    "task_template": ".ai/project/tasks/template.md",
+    "task_archive_root": ".ai/project/tasks/archive",
     "thresholds": {
       "architecture_max_lines": 1000,
       "business_max_lines": 1000,

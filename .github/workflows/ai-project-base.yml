@@ -12,4 +12,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python3 scripts/verify.py --profile full
+      - name: Verify
+        run: |
+          if [ -f .ai/base/scripts/verify.py ]; then
+            python3 .ai/base/scripts/verify.py --profile full
+          else
+            python3 scripts/verify.py --profile full
+          fi

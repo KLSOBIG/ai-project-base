@@ -1,7 +1,8 @@
 # Decision 0002：将基座自身记忆与下游项目模板隔离
 
-- 状态：accepted
+- 状态：superseded
 - 日期：2026-07-30
+- 被替代于：[Decision 0003](0003-compact-ai-layout.md)
 
 ## 背景
 

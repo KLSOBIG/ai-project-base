@@ -62,21 +62,21 @@ def normalize_heading(value: str) -> str:
 
 
 def threshold_for(rel: str, thresholds: dict) -> tuple[int | None, str]:
-    if rel == "docs/architecture.md" or rel.startswith("docs/architecture/"):
+    if rel == "docs/architecture.md" or rel.endswith("/memory/architecture.md") or rel.startswith("docs/architecture/"):
         return int(thresholds.get("architecture_max_lines", 1000)), "架构记忆应拆分模块、删除失效事实，并将历史原因迁移到 Decision"
-    if rel == "docs/business.md" or rel.startswith("docs/business/"):
+    if rel == "docs/business.md" or rel.endswith("/memory/business.md") or rel.startswith("docs/business/"):
         return int(thresholds.get("business_max_lines", 1000)), "业务记忆应按领域拆分并只保留当前有效规则"
-    if rel == "docs/operations.md" or rel.startswith("docs/operations/"):
+    if rel == "docs/operations.md" or rel.endswith("/memory/operations.md") or rel.startswith("docs/operations/"):
         return int(thresholds.get("operations_max_lines", 1000)), "运维记忆应按环境或主题拆分并只保留当前有效操作事实"
-    if rel == "feedback/lessons.md" or rel.startswith("feedback/lessons/"):
+    if rel == "feedback/lessons.md" or rel.endswith("/feedback/lessons.md") or rel.startswith("feedback/lessons/"):
         return int(thresholds.get("lessons_max_lines", 800)), "经验记忆应合并重复根因、明确适用范围并淘汰失效内容"
-    if rel.startswith("docs/decisions/") or rel.startswith("tasks/archive/"):
+    if "/memory/decisions/" in f"/{rel}" or "/tasks/archive/" in f"/{rel}" or rel.startswith("docs/decisions/") or rel.startswith("tasks/archive/"):
         return None, ""
     return int(thresholds.get("generic_max_lines", 1200)), "建议按主题拆分或清理非长期内容"
 
 
 def duplicate_heading_findings(text: str, rel: str) -> list[Finding]:
-    if rel.startswith("docs/decisions/") or rel.startswith("tasks/archive/"):
+    if "/memory/decisions/" in f"/{rel}" or "/tasks/archive/" in f"/{rel}" or rel.startswith("docs/decisions/") or rel.startswith("tasks/archive/"):
         return []
     positions: dict[str, list[tuple[int, str]]] = defaultdict(list)
     for match in HEADING_PATTERN.finditer(text):
@@ -93,7 +93,8 @@ def duplicate_heading_findings(text: str, rel: str) -> list[Finding]:
 
 
 def check_decision(text: str, rel: str, statuses: set[str]) -> list[Finding]:
-    if not rel.startswith("docs/decisions/") or rel.endswith(("README.md", "0000-template.md")):
+    is_decision = rel.startswith("docs/decisions/") or "/memory/decisions/" in f"/{rel}"
+    if not is_decision or rel.endswith(("README.md", "0000-template.md")):
         return []
     match = DECISION_STATUS_PATTERN.search(text)
     if not match:
@@ -126,14 +127,15 @@ def check_file(
     for pattern, description in SECRET_PATTERNS:
         for match in pattern.finditer(text):
             findings.append(Finding("error", rel, line_number(text, match.start()), description))
-    durable = rel.startswith("docs/") or rel.startswith("feedback/")
+    durable = rel.startswith(("docs/", "feedback/", ".ai/project/memory/", ".ai/project/feedback/"))
+    is_decision = rel.startswith("docs/decisions/") or "/memory/decisions/" in f"/{rel}"
     is_template = rel.endswith("0000-template.md") or rel.endswith("template.md")
     strict_memory = rel in {
         "docs/architecture.md",
         "docs/business.md",
         "docs/operations.md",
         "feedback/lessons.md",
-    } or (rel.startswith("docs/decisions/") and not is_template and not rel.endswith("README.md"))
+    } or rel.endswith(("/memory/architecture.md", "/memory/business.md", "/memory/operations.md", "/feedback/lessons.md")) or (is_decision and not is_template and not rel.endswith("README.md"))
     if strict_memory:
         for word in SPECULATIVE_WORDS:
             start = 0
@@ -143,7 +145,9 @@ def check_file(
                     break
                 findings.append(Finding("warning", rel, line_number(text, index), f"长期记忆含不确定表达“{word}”，请确认后再保留"))
                 start = index + len(word)
-    if not project_is_template and "待填写" in text and (rel.startswith("docs/") or rel == "tasks/current.md"):
+    project_memory = rel.startswith(("docs/", ".ai/project/memory/"))
+    project_task = rel in {"tasks/current.md", ".ai/project/tasks/current.md"}
+    if not project_is_template and "待填写" in text and (project_memory or project_task):
         findings.append(Finding("warning", rel, None, "仍包含“待填写”，接入生产项目后应补全"))
     if durable and "Traceback (most recent call last)" in text:
         findings.append(Finding("warning", rel, None, "长期记忆中包含原始 Python Traceback，建议只保留根因和验证结论"))
@@ -167,10 +171,10 @@ def check_file(
     return findings
 
 
-def current_task_warning(root: Path, enabled: bool) -> Finding | None:
+def current_task_warning(root: Path, current_rel: str, enabled: bool) -> Finding | None:
     if not enabled:
         return None
-    path = root / "tasks/current.md"
+    path = root / current_rel
     text = read_text(path)
     if text is None:
         return None
@@ -179,7 +183,7 @@ def current_task_warning(root: Path, enabled: bool) -> Finding | None:
         return None
     status = match.group(1).strip().lower()
     if status in {item.lower() for item in COMPLETED_STATUSES}:
-        return Finding("warning", "tasks/current.md", line_number(text, match.start()), "当前任务已完成但尚未归档；运行 python3 scripts/archive_task.py")
+        return Finding("warning", current_rel, line_number(text, match.start()), "当前任务已完成但尚未归档；运行 archive_task.py")
     return None
 
 
@@ -203,7 +207,7 @@ def git_change_warning(root: Path) -> Finding | None:
         or Path(path).suffix in {".java", ".kt", ".go", ".rs", ".py", ".js", ".ts", ".tsx", ".vue", ".sql"}
         for path in changed
     )
-    memory_changed = any(path.startswith(("docs/", "tasks/", "feedback/")) or path == "AGENTS.md" for path in changed)
+    memory_changed = any(path.startswith(("docs/", "tasks/", "feedback/", ".ai/project/")) or path == "AGENTS.md" for path in changed)
     if code_changed and not memory_changed:
         return Finding("warning", "git diff", None, "代码已修改但没有记忆文件变化；请确认是否确实无需更新任务、文档或经验")
     return None
@@ -230,14 +234,16 @@ def main(argv: list[str] | None = None) -> int:
     project_is_template = project_name == "ai-project-base"
     findings: list[Finding] = []
     _, extension_errors = resolve_enabled_extensions(root, config)
-    findings.extend(Finding("error", "ai-project.json", None, message) for message in extension_errors)
+    config_rel = ".ai/project/config.json" if int(config.get("schema_version", 1)) >= 2 else "ai-project.json"
+    findings.extend(Finding("error", config_rel, None, message) for message in extension_errors)
     for rel in required:
         if not (root / rel).is_file():
             findings.append(Finding("error", rel, None, "缺少必需文件"))
     files = iter_files(root, roots, extensions=[".md", ".txt"], excluded_dirs=[".git", ".ai-work"])
     for path in files:
         findings.extend(check_file(path, root, thresholds, project_is_template, decision_statuses))
-    task_warning = current_task_warning(root, bool(memory.get("task_archive_on_complete", True)))
+    current_rel = str(memory.get("task_current", "tasks/current.md"))
+    task_warning = current_task_warning(root, current_rel, bool(memory.get("task_archive_on_complete", True)))
     if task_warning:
         findings.append(task_warning)
     git_warning = git_change_warning(root)

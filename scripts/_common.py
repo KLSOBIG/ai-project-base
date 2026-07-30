@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 CONFIG_NAME = "ai-project.json"
+V2_CONFIG_NAME = ".ai/project/config.json"
 EXTENSION_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 DEFAULT_EXTENSION_SEARCH_PATHS = ["extensions/local", "extensions/builtin"]
 
@@ -19,15 +20,20 @@ def find_project_root(start: Path | None = None) -> Path:
     if current.is_file():
         current = current.parent
     for candidate in (current, *current.parents):
-        if (candidate / CONFIG_NAME).is_file():
+        if (candidate / V2_CONFIG_NAME).is_file() or (candidate / CONFIG_NAME).is_file():
             return candidate
     raise FileNotFoundError(
-        f"未找到 {CONFIG_NAME}。请在项目目录内执行，或先运行 scripts/adopt.py。"
+        f"未找到 {V2_CONFIG_NAME} 或 {CONFIG_NAME}。请在项目目录内执行，或先运行 adopt.py。"
     )
 
 
+def config_path(root: Path) -> Path:
+    v2_path = root / V2_CONFIG_NAME
+    return v2_path if v2_path.is_file() else root / CONFIG_NAME
+
+
 def load_config(root: Path) -> dict[str, Any]:
-    path = root / CONFIG_NAME
+    path = config_path(root)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:

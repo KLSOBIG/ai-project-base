@@ -2,6 +2,8 @@
 
 本项目只保存五类正式记忆：架构、业务、决策、经验和任务。目标不是记录所有开发过程，而是让任何 AI 在未来能够恢复当前事实、关键原因和工作状态。
 
+v2 项目记忆统一位于 `.ai/project/`；`.ai/base/` 只保存可升级的基座协议和工具。
+
 ## 1. 总体原则
 
 - 写入时控制质量，优先避免垃圾记忆产生；
@@ -46,28 +48,28 @@ Decision 是审计和解释材料，不做压缩：
 - 保留现象、根因、验证和处理方式；
 - 删除已被当前架构彻底消除且不再适用的经验；
 - 对版本或模块有限定的经验，明确适用范围；
-- 大文件按主题拆分，并保留 `feedback/lessons.md` 作为索引。
+- 大文件按主题拆分，并保留 `.ai/project/feedback/lessons.md` 作为索引。
 
 ### 任务
 
 任务只归档，不做统一语义压缩：
 
 ```bash
-python3 scripts/archive_task.py
+python3 .ai/base/scripts/archive_task.py
 ```
 
 归档脚本会：
 
 1. 确认当前任务状态为完成；
-2. 归档到 `tasks/archive/YYYY/MM/`；
+2. 归档到 `.ai/project/tasks/archive/YYYY/MM/`；
 3. 自动维护该月份的 `README.md` 索引；
-4. 从 `tasks/template.md` 重置 `tasks/current.md`。
+4. 从 `.ai/project/tasks/template.md` 重置 `.ai/project/tasks/current.md`。
 
 归档前必须把真正长期有效的结论写入架构、业务、决策或经验。归档任务默认不进入日常上下文。
 
 ## 3. 默认阈值
 
-阈值配置在 `ai-project.json`：
+阈值配置在 `.ai/project/config.json`：
 
 ```json
 {
@@ -103,8 +105,8 @@ python3 scripts/archive_task.py
 完成整理后至少执行：
 
 ```bash
-python3 scripts/memory_check.py
-python3 scripts/verify.py --profile quick
+python3 .ai/base/scripts/memory_check.py
+python3 .ai/base/scripts/verify.py --profile quick
 ```
 
 涉及架构、业务规则、公共接口或数据模型时，还应执行 full 验证。最终检查 Git diff，确认没有把不确定内容改写成事实，也没有丢失仍有效的约束。

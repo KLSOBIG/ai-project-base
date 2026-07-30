@@ -10,7 +10,7 @@
 
 1. 先判断是否值得派发，而不是先选模型；
 2. 若值得派发，将子任务归入最低足够档位；
-3. 从 `ai-project.json` 的 `extensions.settings.codex-model-routing.profiles` 读取模型映射；
+3. 从项目配置的 `extensions.settings.codex-model-routing.profiles` 读取模型映射；
 4. 只传目标、范围、相关路径或符号、约束、验收标准和已有失败证据；
 5. 主线程基于 diff、测试和关键上下文做一次聚焦审查。
 
