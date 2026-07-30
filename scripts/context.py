@@ -7,7 +7,14 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from _common import find_project_root, iter_files, load_config, read_text, relative_path
+from _common import (
+    find_project_root,
+    iter_files,
+    load_config,
+    read_text,
+    relative_path,
+    resolve_enabled_extensions,
+)
 
 
 @dataclass
@@ -79,6 +86,13 @@ def build_matches(root: Path, query: str) -> list[Match]:
     config = load_config(root)
     section = config.get("context", {})
     always = [str(item) for item in section.get("always_include", [])]
+    enabled_extensions, extension_errors = resolve_enabled_extensions(root, config)
+    if extension_errors:
+        raise ValueError("；".join(extension_errors))
+    extension_instructions = {
+        relative_path(item["instructions_path"], root) for item in enabled_extensions
+    }
+    always.extend(sorted(extension_instructions))
     roots = [str(item) for item in section.get("roots", [])]
     excluded = [str(item) for item in section.get("exclude_dirs", [])]
     extensions = [str(item) for item in section.get("extensions", [])]
@@ -99,7 +113,7 @@ def build_matches(root: Path, query: str) -> list[Match]:
         match = rank_file(path, rel, text, query, query_tokens)
         if rel in always_set:
             match.score += 100.0
-            match.reasons.insert(0, "必读文件")
+            match.reasons.insert(0, "已启用扩展" if rel in extension_instructions else "必读文件")
         if match.score > 0:
             matches.append(match)
     matches.sort(key=lambda item: (-item.score, item.rel))
@@ -119,7 +133,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
     top_k = args.top or int(config.get("context", {}).get("top_k", 12))
-    matches = build_matches(root, args.query)[:top_k]
+    try:
+        matches = build_matches(root, args.query)[:top_k]
+    except ValueError as exc:
+        print(f"错误：{exc}", file=sys.stderr)
+        return 2
     if not matches:
         print("没有找到相关文件。请检查 ai-project.json 的 context 配置。")
         return 1

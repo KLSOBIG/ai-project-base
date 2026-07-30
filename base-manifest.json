@@ -1,10 +1,19 @@
 {
-  "version": "1.1.0",
+  "version": "1.3.0",
   "managed": [
     "VERSION",
     "base-manifest.json",
     "docs/ai-protocol.md",
     "docs/memory-maintenance.md",
+    "extensions/README.md",
+    "extensions/builtin/codex-model-routing/extension.json",
+    "extensions/builtin/codex-model-routing/instructions.md",
+    "templates/project/README.md",
+    "templates/project/docs/architecture.md",
+    "templates/project/docs/business.md",
+    "templates/project/docs/operations.md",
+    "templates/project/feedback/lessons.md",
+    "templates/project/feedback/known-issues.md",
     "scripts/_common.py",
     "scripts/context.py",
     "scripts/verify.py",
@@ -13,6 +22,7 @@
     "scripts/adopt.py"
   ],
   "create_only": [
+    "README.md",
     "AGENTS.md",
     "ai-project.json",
     "docs/README.md",
@@ -29,6 +39,15 @@
     "feedback/runs/README.md",
     ".github/workflows/ai-project-base.yml"
   ],
+  "create_sources": {
+    "README.md": "templates/project/README.md",
+    "docs/architecture.md": "templates/project/docs/architecture.md",
+    "docs/business.md": "templates/project/docs/business.md",
+    "docs/operations.md": "templates/project/docs/operations.md",
+    "tasks/current.md": "tasks/template.md",
+    "feedback/lessons.md": "templates/project/feedback/lessons.md",
+    "feedback/known-issues.md": "templates/project/feedback/known-issues.md"
+  },
   "gitignore_block": [
     "# AI Project Base temporary files",
     ".ai-work/"

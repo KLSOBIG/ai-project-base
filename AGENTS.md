@@ -10,13 +10,16 @@
 2. `docs/ai-protocol.md`；
 3. `README.md`；
 4. `tasks/current.md`；
-5. 与当前任务直接相关的架构、业务、决策和反馈文件。
+5. `ai-project.json` 中已启用扩展的 `instructions`；
+6. 与当前任务直接相关的架构、业务、决策和反馈文件。
 
 不要为了“完整”而一次性读取全部历史。优先运行：
 
 ```bash
 python3 scripts/context.py "当前任务描述"
 ```
+
+该命令会自动将已启用扩展列为必读上下文。扩展只补充特定场景规则，不得覆盖用户指令、安全边界或本文件与 `docs/ai-protocol.md` 的核心协议。
 
 ## 项目级规则
 

@@ -2,7 +2,39 @@
   "schema_version": 1,
   "project": {
     "name": "ai-project-base",
-    "description": "Lightweight local-memory and feedback-loop foundation"
+    "description": "Lightweight local-memory and feedback-loop foundation",
+    "template_repository": true
+  },
+  "extensions": {
+    "enabled": [
+      "codex-model-routing"
+    ],
+    "search_paths": [
+      "extensions/local",
+      "extensions/builtin"
+    ],
+    "settings": {
+      "codex-model-routing": {
+        "profiles": {
+          "mechanical": {
+            "model": "gpt-5.6-terra",
+            "reasoning_effort": "low"
+          },
+          "standard": {
+            "model": "gpt-5.6-terra",
+            "reasoning_effort": "medium"
+          },
+          "complex": {
+            "model": "gpt-5.6-terra",
+            "reasoning_effort": "high"
+          },
+          "critical": {
+            "model": "gpt-5.6-sol",
+            "reasoning_effort": "high"
+          }
+        }
+      }
+    }
   },
   "context": {
     "always_include": [
@@ -69,12 +101,14 @@
     "roots": [
       "AGENTS.md",
       "README.md",
+      "extensions/README.md",
       "docs",
       "tasks",
       "feedback"
     ],
     "required_files": [
       "AGENTS.md",
+      "README.md",
       "docs/ai-protocol.md",
       "docs/memory-maintenance.md",
       "docs/architecture.md",

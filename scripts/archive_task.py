@@ -7,7 +7,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from _common import find_project_root, read_text
+from _common import find_project_root, load_config, read_text
 
 
 ID_PATTERN = re.compile(r"(?im)^-\s*ID\s*[：:]\s*([^\s]+)\s*$")
@@ -76,7 +76,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         root = find_project_root()
-    except FileNotFoundError as exc:
+        config = load_config(root)
+    except (FileNotFoundError, ValueError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
 
@@ -131,6 +132,16 @@ def main(argv: list[str] | None = None) -> int:
     index_text = read_text(index_path) if index_path.exists() else None
     updated_index = update_index(index_text, f"{year}-{month}", archive_path.name, title, archived_on)
     reset_text = reset_current(template, archived_on)
+
+    template_repository = bool(config.get("project", {}).get("template_repository", False))
+    if template_repository:
+        print(f"reset-only {current_path.relative_to(root)}")
+        print("template repository: completed task history is not retained")
+        if args.dry_run:
+            return 0
+        current_path.write_text(template, encoding="utf-8")
+        print("任务收口完成。")
+        return 0
 
     print(f"archive  {archive_path.relative_to(root)}")
     print(f"index    {index_path.relative_to(root)}")

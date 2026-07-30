@@ -11,6 +11,7 @@
 - `verify.py`：为任何 AI 提供唯一、稳定的验证入口；
 - `memory_check.py`：检测密钥、坏链接、膨胀、重复和记忆结构问题；
 - `archive_task.py`：确定性归档已完成任务并维护月度索引。
+- `extensions/`：按项目显式启用的场景化协议扩展。
 
 ## 设计定位
 
@@ -51,6 +52,10 @@ python3 scripts/adopt.py /path/to/project --update
 ```
 
 更新只覆盖 `base-manifest.json` 中的 `managed` 文件，不覆盖项目自己的 `AGENTS.md`、架构、业务、任务和经验。升级时会向 `ai-project.json` 补充缺失的记忆配置，但不会覆盖项目已有值。
+
+基座还会分发内置协议扩展。新项目继承基座默认启用项；已有项目执行 `--update` 时只获得扩展文件和配置结构，不会静默启用新扩展。项目自定义扩展放在 `extensions/local/`，不会被基座覆盖。详见 `extensions/README.md`。
+
+新项目的 README、架构、业务、运维、任务和反馈文件来自 `templates/project/` 的干净骨架，不会复制基座自身的开发记录。`base-manifest.json.create_sources` 维护目标路径与模板源的映射。
 
 ## 接入后第一步
 
@@ -141,6 +146,10 @@ tasks/current.md             当前任务、计划和验证状态
 tasks/archive/               已完成任务按年月归档
 feedback/lessons.md          已验证且可复用的经验
 feedback/known-issues.md      未解决问题和证据
+templates/project/           新项目使用的干净 create-only 文件骨架
+extensions/README.md          协议扩展格式与启用方式
+extensions/builtin/           基座托管的可选扩展
+extensions/local/             项目自主管理的扩展
 scripts/context.py           相关上下文检索
 scripts/verify.py            统一验证入口
 scripts/memory_check.py      记忆质量和维护触发检查
@@ -156,11 +165,13 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 python3 scripts/verify.py --profile full
 ```
 
+基座源仓库设置了 `project.template_repository: true`。完成基座维护任务时，`archive_task.py` 只重置当前任务；长期结果由 Git、CHANGELOG、Decision 和对应的当前事实保存。接入后的普通项目会自动设置为 `false` 并正常保留任务归档。
+
 ## 不包含的内容
 
 本基座刻意不包含：
 
-- Agent 编排平台；
+- Agent 编排平台或常驻插件运行时；
 - 数据库或向量数据库；
 - 后台记忆摘要服务；
 - 任务状态机；
@@ -168,4 +179,4 @@ python3 scripts/verify.py --profile full
 - 自动生产部署；
 - 对某个模型厂商的 SDK 依赖。
 
-只有实际出现规模问题时，再引入语义索引、多 Agent 锁、集中知识库或更严格的审计系统。
+可选扩展可以指导现有 Agent 能力，但不提供任务队列、调度服务或执行器。只有实际出现规模问题时，再引入语义索引、多 Agent 锁、集中知识库或更严格的审计系统。

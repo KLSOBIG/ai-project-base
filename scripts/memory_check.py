@@ -11,7 +11,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from _common import find_project_root, iter_files, load_config, read_text, relative_path
+from _common import (
+    find_project_root,
+    iter_files,
+    load_config,
+    read_text,
+    relative_path,
+    resolve_enabled_extensions,
+)
 
 
 @dataclass
@@ -222,6 +229,8 @@ def main(argv: list[str] | None = None) -> int:
     project_name = str(config.get("project", {}).get("name", ""))
     project_is_template = project_name == "ai-project-base"
     findings: list[Finding] = []
+    _, extension_errors = resolve_enabled_extensions(root, config)
+    findings.extend(Finding("error", "ai-project.json", None, message) for message in extension_errors)
     for rel in required:
         if not (root / rel).is_file():
             findings.append(Finding("error", rel, None, "缺少必需文件"))

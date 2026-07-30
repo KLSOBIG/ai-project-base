@@ -64,6 +64,8 @@ Decision 不做语义压缩，不因失效而删除。使用 `superseded` 状态
 
 `docs/operations.md` 是架构事实在部署、监控、恢复和运行环境方面的延伸，维护方式与架构相同。
 
+作为可复用模板源的仓库可以设置 `project.template_repository: true`。这类仓库的正式演进由 Git、CHANGELOG 和 Decision 保存，完成任务运行 `archive_task.py` 时只重置当前任务，不把模板维护流水留在待分发目录；普通项目仍按年月归档任务。
+
 ## 4. 记忆准入标准
 
 AI 可以自主更新普通记忆，无需人工批准，但写入前必须同时满足：
@@ -152,3 +154,18 @@ python3 scripts/memory_check.py
 ```
 
 脚本负责识别膨胀、重复、坏链接、疑似密钥、Decision 状态异常和已完成未归档任务。AI 根据提示完成语义判断和文档整理；脚本不自动摘要或静默删除正式记忆。完整策略见 `docs/memory-maintenance.md`。
+
+## 11. 协议扩展
+
+与特定工具、模型或工作场景相关的规则使用 `extensions/` 扩展包，不写入模型无关的核心协议。扩展由 `ai-project.json` 的 `extensions.enabled` 显式启用，`context.py` 自动将其指令加入必读上下文，`memory_check.py` 校验扩展清单和路径。
+
+扩展遵守以下边界：
+
+- 核心协议、用户指令和环境安全限制始终优先；
+- 内置扩展位于 `extensions/builtin/`，由基座升级维护；
+- 项目自定义扩展位于 `extensions/local/`，更新基座时不得覆盖；
+- 已有项目升级只获得扩展机制，不静默启用新的行为规则；
+- 扩展应是声明式指令和配置，不引入常驻编排服务；
+- 模型、命令或供应商能力可能变化时，把易变映射放在项目配置中，把稳定判断规则放在扩展指令中。
+
+扩展格式和接入方式见 `extensions/README.md`。

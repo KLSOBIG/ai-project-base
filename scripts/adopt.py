@@ -25,6 +25,14 @@ def load_manifest(source: Path) -> dict:
     return value
 
 
+def resolve_source(source: Path, rel: str, source_rel: str) -> Path:
+    path = (source / source_rel).resolve()
+    try:
+        path.relative_to(source)
+    except ValueError as exc:
+        raise ValueError(f"{rel} 的模板源路径逃逸基座目录：{source_rel}") from exc
+    return path
+
 
 def merge_missing(target: dict, defaults: dict) -> bool:
     changed = False
@@ -71,9 +79,32 @@ def migrate_config(source: Path, target_root: Path, dry_run: bool) -> bool:
         default_list = source_memory.get(key, [])
         if isinstance(default_list, list):
             changed = merge_unique_list(target_memory, key, default_list) or changed
+    source_extensions = defaults.get("extensions", {})
+    target_extensions = config.get("extensions")
+    if isinstance(source_extensions, dict):
+        if not isinstance(target_extensions, dict):
+            target_extensions = {
+                "enabled": [],
+                "search_paths": list(source_extensions.get("search_paths", [])),
+                "settings": {},
+            }
+            config["extensions"] = target_extensions
+            changed = True
+        else:
+            for key in ("search_paths",):
+                default_list = source_extensions.get(key, [])
+                if isinstance(default_list, list):
+                    changed = merge_unique_list(target_extensions, key, default_list) or changed
+            if "enabled" not in target_extensions:
+                target_extensions["enabled"] = []
+                changed = True
+            if "settings" not in target_extensions:
+                target_extensions["settings"] = {}
+                changed = True
     if changed and not dry_run:
         target_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return changed
+
 
 def update_gitignore(target_root: Path, lines: list[str], dry_run: bool) -> str:
     path = target_root / ".gitignore"
@@ -134,8 +165,20 @@ def main(argv: list[str] | None = None) -> int:
             action = "update" if existed else "create"
         actions.append((action, rel))
 
+    create_sources = manifest.get("create_sources", {})
+    if not isinstance(create_sources, dict):
+        print("错误：create_sources 必须是对象。", file=sys.stderr)
+        return 2
     for rel in manifest.get("create_only", []):
-        src = source / rel
+        source_rel = create_sources.get(rel, rel)
+        if not isinstance(source_rel, str):
+            print(f"错误：{rel} 的模板源路径必须是字符串。", file=sys.stderr)
+            return 2
+        try:
+            src = resolve_source(source, rel, source_rel)
+        except ValueError as exc:
+            print(f"错误：{exc}", file=sys.stderr)
+            return 2
         dst = target / rel
         if not src.exists():
             print(f"错误：清单中的模板文件不存在：{src}", file=sys.stderr)
@@ -157,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
         config = json.loads(config_path.read_text(encoding="utf-8"))
         config.setdefault("project", {})["name"] = target.name
         config.setdefault("project", {})["description"] = "请填写项目说明"
+        config.setdefault("project", {})["template_repository"] = False
         config["verification"] = {
             "quick": ["{python} scripts/memory_check.py"],
             "full": ["{python} scripts/memory_check.py"],

@@ -36,3 +36,21 @@
 |---|---|
 | `src/` | 业务代码，按实际项目修改 |
 | `tests/` | 自动化测试，按实际项目修改 |
+
+## 基座协议扩展
+
+基座通过文件系统扩展包适配特定 Agent、模型或工作场景，不引入运行时编排平台：
+
+1. `ai-project.json` 保存启用列表、搜索路径和项目级设置；
+2. `scripts/_common.py` 解析并限制扩展路径只能位于项目内；
+3. `scripts/context.py` 将已启用扩展的指令作为必读上下文；
+4. `scripts/memory_check.py` 将缺失、损坏或路径越界的已启用扩展报告为错误；
+5. `scripts/adopt.py` 分发内置扩展，但升级已有项目时不自动启用。
+
+`extensions/local/` 的同名扩展优先于 `extensions/builtin/`，因此项目可以在不修改基座托管文件的前提下替换策略。扩展不能覆盖核心协议、用户指令或环境安全限制。
+
+## 干净项目模板
+
+基座自身的架构、经验、决策和任务历史不直接作为新项目初始内容。`base-manifest.json` 的 `create_sources` 将易变的目标文件映射到 `templates/project/` 中的干净骨架；`adopt.py` 只在目标文件不存在时复制，升级时继续保留项目自己的内容。
+
+基座源仓库在 `ai-project.json` 中标记为 `project.template_repository: true`。其完成任务执行 `archive_task.py` 时只重置 `tasks/current.md`，不保留任务流水；普通下游项目初始化为 `false`，继续按年月保存任务归档。

@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "id": "codex-model-routing",
+  "name": "Codex 模型成本路由",
+  "version": "1.0.0",
+  "description": "在允许使用子线程时，按任务复杂度选择最低足够模型与推理强度。",
+  "instructions": "instructions.md"
+}

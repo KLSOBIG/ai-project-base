@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any, Iterable
 
 CONFIG_NAME = "ai-project.json"
+EXTENSION_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+DEFAULT_EXTENSION_SEARCH_PATHS = ["extensions/local", "extensions/builtin"]
 
 
 def find_project_root(start: Path | None = None) -> Path:
@@ -35,6 +37,91 @@ def load_config(root: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"配置文件根节点必须是对象：{path}")
     return data
+
+
+def resolve_enabled_extensions(
+    root: Path, config: dict[str, Any]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    section = config.get("extensions", {})
+    if not isinstance(section, dict):
+        return [], ["extensions 配置必须是对象"]
+    enabled = section.get("enabled", [])
+    search_paths = section.get("search_paths", DEFAULT_EXTENSION_SEARCH_PATHS)
+    errors: list[str] = []
+    if not isinstance(enabled, list) or not all(isinstance(item, str) for item in enabled):
+        return [], ["extensions.enabled 必须是字符串数组"]
+    if not isinstance(search_paths, list) or not all(isinstance(item, str) for item in search_paths):
+        return [], ["extensions.search_paths 必须是字符串数组"]
+    if len(enabled) != len(set(enabled)):
+        errors.append("extensions.enabled 包含重复项")
+
+    root_resolved = root.resolve()
+    valid_roots: list[Path] = []
+    for item in search_paths:
+        candidate = (root / item).resolve()
+        try:
+            candidate.relative_to(root_resolved)
+        except ValueError:
+            errors.append(f"扩展搜索路径逃逸项目目录：{item}")
+            continue
+        valid_roots.append(candidate)
+
+    resolved: list[dict[str, Any]] = []
+    for extension_id in dict.fromkeys(enabled):
+        if not EXTENSION_ID_PATTERN.fullmatch(extension_id):
+            errors.append(f"非法扩展 ID：{extension_id}")
+            continue
+        package_dir = next(
+            (base / extension_id for base in valid_roots if (base / extension_id / "extension.json").is_file()),
+            None,
+        )
+        if package_dir is None:
+            errors.append(f"已启用扩展不存在：{extension_id}")
+            continue
+        package_dir = package_dir.resolve()
+        try:
+            package_dir.relative_to(root_resolved)
+        except ValueError:
+            errors.append(f"扩展目录逃逸项目目录：{extension_id}")
+            continue
+        manifest_path = package_dir / "extension.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"扩展清单无法读取：{relative_path(manifest_path, root)}（{exc}）")
+            continue
+        if not isinstance(manifest, dict):
+            errors.append(f"扩展清单根节点必须是对象：{relative_path(manifest_path, root)}")
+            continue
+        if manifest.get("schema_version") != 1:
+            errors.append(f"扩展 {extension_id} 使用不支持的 schema_version")
+            continue
+        if manifest.get("id") != extension_id:
+            errors.append(f"扩展目录与清单 ID 不一致：{extension_id}")
+            continue
+        instructions = manifest.get("instructions")
+        if not isinstance(instructions, str) or not instructions:
+            errors.append(f"扩展 {extension_id} 缺少 instructions")
+            continue
+        instructions_path = (package_dir / instructions).resolve()
+        try:
+            instructions_path.relative_to(package_dir.resolve())
+            instructions_path.relative_to(root_resolved)
+        except ValueError:
+            errors.append(f"扩展 {extension_id} 的 instructions 逃逸扩展目录")
+            continue
+        if not instructions_path.is_file():
+            errors.append(f"扩展 {extension_id} 的 instructions 不存在：{instructions}")
+            continue
+        resolved.append(
+            {
+                "id": extension_id,
+                "manifest": manifest,
+                "manifest_path": manifest_path,
+                "instructions_path": instructions_path,
+            }
+        )
+    return resolved, errors
 
 
 def relative_path(path: Path, root: Path) -> str:
