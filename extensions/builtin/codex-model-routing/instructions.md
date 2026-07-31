@@ -31,11 +31,13 @@
 
 只有两个以上子任务修改集互不重叠、接口依赖清晰且并行确实减少总时长时，才并行派发；并行数不得超过配置的 `max_parallel_implementation_agents`。不要为形式拆出会竞争同一文件或重复读取完整上下文的子线程。
 
-## Codex Host 派发
+## 可见的 Codex Host 派发
 
-在支持原生子线程的 Codex Host 中，主线程必须实际调用其 `spawn_agent`（或等价 API）创建 worker，而不是只在文本中计划“应当派发”。派发前选择配置中最低足够的 profile：机械工作使用 `mechanical`，清晰的单模块实施使用 `standard`，跨模块局部设计使用 `complex`，高风险独立审查使用 `critical`。若指定模型不可用，选择当前 Host 可用的最低成本等价子线程；若 Host 无法创建任何子线程，停止并报告 `BLOCKED`。
+在 Codex Desktop 或任何支持原生 multi-agent 的 Host 中，主线程必须实际调用 Host 原生 multi-agent API 创建 worker；Codex Desktop 使用 `spawn_agent`。不得只在文本中计划“应当派发”，也不得把临时 Codex CLI 进程说成与界面可见的原生 worker 相同。派发前选择配置中最低足够的 profile：机械工作使用 `mechanical`，清晰的单模块实施使用 `standard`，跨模块局部设计使用 `complex`，高风险独立审查使用 `critical`。指定模型不可用时，在原生子智能体中选择当前 Host 支持的最低成本 profile。
 
-主线程应在 Host 可见事件中保留派发、完成、审查和验证的证据。仓库测试只验证分发文本、配置迁移与安装入口，不能替代 Host 端到端派发测试。
+临时 Codex CLI worker 只在原生 multi-agent 能力不可用，或实际创建原生 worker 失败后，才可作为 fallback。启动前主线程必须在 commentary 中说明原生能力为何不可用或失败、CLI worker 不会显示为独立任务以及用户将无法看到实时进度；Host 支持请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback，原生创建失败即停止并报告 `BLOCKED`。
+
+主线程必须在 commentary 和 Host 可见事件中报告派发、阶段进展、只读审查和验证状态；不得以结束后的总结冒充已经可见的执行过程。仓库测试只验证分发文本、配置迁移与安装入口，不能替代 Host 端到端派发测试。
 
 ## Worker 派发模板
 
@@ -60,6 +62,10 @@
 - `delegate_all_mutations: true`：所有写入派发给 worker；
 - `delegate_all_verification: true`：所有验证和失败修复派发给 worker；
 - `unavailable_behavior: "block"`：无子线程能力时停止；
+- `native_worker_strategy: "prefer"`：优先使用 Host 界面可见的原生 multi-agent worker；
+- `cli_worker_fallback: "notify_and_confirm"`：仅原生能力不可用或创建失败时可使用 CLI worker，并先告知影响、可请求时确认；
+- `require_native_when_user_requests_visibility: true`：用户要求可见过程时禁止 CLI fallback；
+- `worker_progress_reporting: "required"`：主线程在 commentary 中报告派发、进展、审查和验证；
 - `default_implementation_agents: 1`：默认一个实施 worker；
 - `max_parallel_implementation_agents: 2`：确实独立时最多两个并行 worker。
 

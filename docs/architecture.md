@@ -49,7 +49,7 @@
 
 `.ai/project/extensions/` 的同名扩展优先于 `.ai/base/extensions/builtin/`，因此项目可以在不修改基座托管文件的前提下替换策略。扩展不能覆盖核心协议、用户指令或环境安全限制。
 
-`codex-model-routing` 通过声明式 orchestrator-only policy 约束 Host Agent 的原生子线程使用：根主线程默认只分析、拆分、派发、只读审查、验收与 Git 发布，并只能维护任务编排元数据；父线程任务明确标记 `role=implementation worker` 或 `role=verifier-release worker` 的 worker 才可在限定范围内写入和验证，且不得递归派发。主线程完成只读审查，不强制独立 reviewer；verifier-release 可由明确授权的同一 worker 承担。它不提供独立调度进程，也不能自行调用 Host API；Host 不支持子线程时必须阻塞，而不是降级。安装器会更新 `AGENTS.md` 标记范围内的基座入口，使调度要求随基座升级，同时保留标记外的项目规则。真实子线程创建需要 Host E2E 或事件证据，Python 单测只能覆盖分发文本和配置迁移。
+`codex-model-routing` 通过声明式 orchestrator-only policy 约束 Host Agent 的原生子线程使用：根主线程默认只分析、拆分、派发、只读审查、验收与 Git 发布，并只能维护任务编排元数据；父线程任务明确标记 `role=implementation worker` 或 `role=verifier-release worker` 的 worker 才可在限定范围内写入和验证，且不得递归派发。主线程完成只读审查，不强制独立 reviewer；verifier-release 可由明确授权的同一 worker 承担。Codex Desktop 等具备原生 multi-agent 能力的 Host 优先使用其界面可见 worker，并把派发、进展、审查和验证同步到 commentary；临时 CLI worker 只是原生创建不可用或失败后的、需事先告知影响的 fallback。用户要求可见过程时禁止该 fallback。扩展不提供独立调度进程，也不能自行调用 Host API；Host 不支持子线程时必须阻塞，而不是降级。安装器会更新 `AGENTS.md` 标记范围内的基座入口，使调度要求随基座升级，同时保留标记外的项目规则。真实子线程创建需要 Host E2E 或事件证据，Python 单测只能覆盖分发文本和配置迁移。
 
 ## v2 安装边界
 

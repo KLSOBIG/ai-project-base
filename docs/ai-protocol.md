@@ -172,4 +172,6 @@ python3 .ai/base/scripts/memory_check.py
 
 扩展格式和接入方式见 `.ai/base/extensions/README.md`。
 
-启用 `codex-model-routing` 且其 policy 声明 `orchestrator_only: true` 时，根主线程默认是 orchestrator，只能分析、拆分、派发、只读审查、验收和 Git 发布，并且只能维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才能在限定范围内写入、测试和验证，且默认不得再派发。主线程审查不强制独立 reviewer；最终 verifier-release 可由明确授权的同一 worker 承担。Host 无子线程能力时停止并报告 `BLOCKED`。这是一项 Host 行为契约：仓库只能分发规则和配置，不能自行创建 Host 子线程。
+启用 `codex-model-routing` 且其 policy 声明 `orchestrator_only: true` 时，根主线程默认是 orchestrator，只能分析、拆分、派发、只读审查、验收和 Git 发布，并且只能维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才能在限定范围内写入、测试和验证，且默认不得再派发。主线程审查不强制独立 reviewer；最终 verifier-release 可由明确授权的同一 worker 承担。
+
+Codex Desktop 和支持原生 multi-agent 的 Host 必须优先创建用户界面可见的原生 worker，并在 commentary 中报告派发、阶段进展、审查和验证状态。临时 Codex CLI worker 虽然可能拥有独立上下文，但不是界面可见的原生 worker；仅当原生能力不可用或实际创建失败时才可 fallback。启动 CLI fallback 前必须说明原因、不可见性和影响，Host 能请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback；原生创建失败即停止并报告 `BLOCKED`。这是一项 Host 行为契约：仓库只能分发规则和配置，不能自行创建 Host 子线程。

@@ -31,6 +31,12 @@ LEGACY_ROUTING_POLICY_KEYS = (
     "mandatory_delegate_implementation_files",
     "mandatory_delegate_modules",
 )
+VISIBLE_WORKER_POLICY_KEYS = (
+    "native_worker_strategy",
+    "cli_worker_fallback",
+    "require_native_when_user_requests_visibility",
+    "worker_progress_reporting",
+)
 
 
 def load_manifest(source: Path) -> tuple[dict, str]:
@@ -222,6 +228,13 @@ def migrate_v2_config(defaults: dict, config: dict) -> bool:
                 routing["policy"] = copy.deepcopy(default_policy)
                 routing["policy"].update(worker_counts)
                 changed = True
+            # 2.2.0 already has orchestrator-only keys. Add only the new
+            # visibility contract so project worker counts remain untouched.
+            elif any(key not in policy for key in VISIBLE_WORKER_POLICY_KEYS):
+                for key in VISIBLE_WORKER_POLICY_KEYS:
+                    if key not in policy and key in default_policy:
+                        policy[key] = copy.deepcopy(default_policy[key])
+                        changed = True
         profiles = routing.get("profiles")
         default_profiles = default_routing.get("profiles")
         if isinstance(profiles, dict) and isinstance(default_profiles, dict):
@@ -324,7 +337,7 @@ def integrate_existing_agents(target: Path, dry_run: bool) -> str:
             "4. 已启用扩展的 `instructions`。",
             "",
             "优先运行 `python3 .ai/base/scripts/context.py \"当前任务描述\"`。",
-            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布。所有产品、框架、文档与配置写入，测试编写、格式化、构建、测试、验证和失败修复必须派发给工作子线程；主线程不得直接编码、修改文件或执行验证。Host 不支持子线程时必须停止并报告 BLOCKED，不得降级实施。",
+            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布。所有产品、框架、文档与配置写入，测试编写、格式化、构建、测试、验证和失败修复必须派发给工作子线程；主线程不得直接编码、修改文件或执行验证。优先使用 Host 界面可见的原生 multi-agent API；CLI worker 只可在原生创建不可用或失败后使用，并须事先说明不可见原因与影响，能请求确认时先确认。用户要求可见子智能体时禁止 CLI fallback，原生创建失败即 BLOCKED。Host 不支持子线程时必须停止并报告 BLOCKED，不得降级实施。",
             AGENTS_END_MARKER,
         )
     )

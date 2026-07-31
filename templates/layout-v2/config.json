@@ -20,6 +20,10 @@
           "delegate_all_mutations": true,
           "delegate_all_verification": true,
           "unavailable_behavior": "block",
+          "native_worker_strategy": "prefer",
+          "cli_worker_fallback": "notify_and_confirm",
+          "require_native_when_user_requests_visibility": true,
+          "worker_progress_reporting": "required",
           "default_implementation_agents": 1,
           "max_parallel_implementation_agents": 2
         },

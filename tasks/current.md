@@ -31,7 +31,7 @@
 - implementation worker：仅当父线程任务明确包含 `role=implementation worker` 时，才可在限定范围内写入、测试和针对性验证；默认不得再派发；
 - verifier-release worker：仅当父线程任务明确包含 `role=verifier-release worker` 时，才可执行最终验证、失败修复、记忆收口和任务归档；默认不得再派发。可明确授权同一 worker 继续承担。
 
-启用 orchestrator-only policy 时，主线程完成只读审查，不强制独立 reviewer。Host 无子线程能力应记录为 `BLOCKED`；主线程不得降级实施或运行验证。
+启用 orchestrator-only policy 时，主线程完成只读审查，不强制独立 reviewer。Codex Desktop 和支持原生 multi-agent 的 Host 必须优先使用界面可见 worker，并在 commentary 中报告派发、进展、审查和验证；不得把临时 CLI worker 与原生 worker 混同。CLI fallback 仅限原生能力不可用或实际创建失败，启动前须说明原因、不可见性和影响，Host 能请求确认时先确认。用户要求可见过程时禁止 fallback，原生创建失败应记录为 `BLOCKED`；主线程不得降级实施或运行验证。
 
 ## 计划
 

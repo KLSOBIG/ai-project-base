@@ -175,6 +175,10 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(policy["delegate_all_mutations"])
             self.assertTrue(policy["delegate_all_verification"])
             self.assertEqual(policy["unavailable_behavior"], "block")
+            self.assertEqual(policy["native_worker_strategy"], "prefer")
+            self.assertEqual(policy["cli_worker_fallback"], "notify_and_confirm")
+            self.assertTrue(policy["require_native_when_user_requests_visibility"])
+            self.assertEqual(policy["worker_progress_reporting"], "required")
             self.assertNotIn("default_delegate_implementation", policy)
             self.assertNotIn("direct_max_implementation_files", policy)
             self.assertNotIn("mandatory_delegate_implementation_files", policy)
@@ -187,12 +191,16 @@ class ToolTests(unittest.TestCase):
                 / ".ai/base/extensions/builtin/codex-model-routing/instructions.md"
             ).read_text(encoding="utf-8")
             self.assertIn("主线程不得执行以下实际工作", instructions)
-            self.assertIn("Host 无法创建任何子线程，停止并报告 `BLOCKED`", instructions)
+            self.assertIn("停止并报告 `BLOCKED`", instructions)
             self.assertIn("不能用 Python 单测证明 Host 真的创建了子线程", instructions)
             self.assertIn("role=implementation worker", instructions)
             self.assertIn("role=verifier-release worker", instructions)
             self.assertIn("worker 默认不得再派发", instructions)
             self.assertIn("不要强制独立 reviewer", instructions)
+            self.assertIn("原生 multi-agent API", instructions)
+            self.assertIn("用户明确要求可见子智能体", instructions)
+            self.assertIn("commentary", instructions)
+            self.assertNotIn("或等价 " + "API", instructions)
             self.assertNotIn("允许直接实施", instructions)
 
     def test_marker_only_agents_update_has_no_leading_blank_lines(self) -> None:
@@ -448,7 +456,7 @@ class ToolTests(unittest.TestCase):
             target = Path(temp) / "project"
             first = self.adopt(target)
             self.assertEqual(first.returncode, 0, first.stdout)
-            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.2.0")
+            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.2.1")
 
             architecture = target / ".ai/project/memory/architecture.md"
             architecture.write_text("# 自定义架构\n", encoding="utf-8")
@@ -504,6 +512,10 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(updated_policy["delegate_all_mutations"])
             self.assertTrue(updated_policy["delegate_all_verification"])
             self.assertEqual(updated_policy["unavailable_behavior"], "block")
+            self.assertEqual(updated_policy["native_worker_strategy"], "prefer")
+            self.assertEqual(updated_policy["cli_worker_fallback"], "notify_and_confirm")
+            self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
+            self.assertEqual(updated_policy["worker_progress_reporting"], "required")
             self.assertNotIn("direct_max_implementation_files", updated_policy)
             self.assertNotIn("mandatory_delegate_implementation_files", updated_policy)
             self.assertEqual(updated_policy["default_implementation_agents"], 3)
@@ -516,6 +528,48 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated_profiles["critical"]["model"], "gpt-5.6-terra")
             self.assertEqual(
                 updated_profiles["mechanical"]["model"], "project-custom-model"
+            )
+
+    def test_v220_update_adds_visible_worker_contract_without_overriding_customization(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+
+            config_path = self.config_path(target)
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            routing = config["extensions"]["settings"]["codex-model-routing"]
+            policy = routing["policy"]
+            for key in (
+                "native_worker_strategy",
+                "cli_worker_fallback",
+                "require_native_when_user_requests_visibility",
+                "worker_progress_reporting",
+            ):
+                policy.pop(key)
+            policy["default_implementation_agents"] = 3
+            policy["max_parallel_implementation_agents"] = 4
+            routing["profiles"]["standard"] = {
+                "model": "project-custom-model",
+                "reasoning_effort": "high",
+            }
+            config_path.write_text(
+                json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+
+            update = self.adopt(target, "--update")
+            self.assertEqual(update.returncode, 0, update.stdout)
+            updated = json.loads(config_path.read_text(encoding="utf-8"))
+            updated_routing = updated["extensions"]["settings"]["codex-model-routing"]
+            updated_policy = updated_routing["policy"]
+            self.assertEqual(updated_policy["native_worker_strategy"], "prefer")
+            self.assertEqual(updated_policy["cli_worker_fallback"], "notify_and_confirm")
+            self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
+            self.assertEqual(updated_policy["worker_progress_reporting"], "required")
+            self.assertEqual(updated_policy["default_implementation_agents"], 3)
+            self.assertEqual(updated_policy["max_parallel_implementation_agents"], 4)
+            self.assertEqual(
+                updated_routing["profiles"]["standard"]["model"], "project-custom-model"
             )
 
     def test_v1_layout_requires_explicit_migration_and_preserves_content(self) -> None:

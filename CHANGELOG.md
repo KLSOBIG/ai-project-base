@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.1 - 2026-07-31
+
+- 调度策略升级为 Host 原生、界面可见子智能体优先；Codex Desktop 必须使用 `spawn_agent` 创建可见 worker；
+- 临时 Codex CLI worker 仅可在原生能力不可用或实际创建失败后 fallback，并须事先说明不可见性和影响，Host 可请求确认时先确认；
+- 用户要求可见子智能体或可感知进度时禁止 CLI fallback，原生创建失败必须报告 BLOCKED；
+- 主线程必须在 commentary 报告派发、阶段进展、审查和验证，新增下游 2.2.0 policy 迁移与回归测试。
+
 ## 2.2.0 - 2026-07-31
 
 - 将 Codex 调度升级为 orchestrator-only：主线程不再编码或执行验证，所有写入、测试、验证和失败修复交给工作子线程；

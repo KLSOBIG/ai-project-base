@@ -113,7 +113,9 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 
 默认启动一个低成本 implementation worker；只有修改集与接口依赖确实独立时才并行，最多两个。主线程负责只读审查，不强制独立 reviewer；最终验证、失败修复、任务收口和归档由 verifier-release worker 完成，也可在父线程任务中明确让同一 worker 继续承担。
 
-Host 无法创建子线程时，任务必须停止并报告 `BLOCKED`，不能降级为主线程实施。基座只分发这种约束和配置，不能自行调用 Codex Host API；是否真正创建子线程应由 Host 事件或子线程结果验证，不能由 Python 单测伪装证明。
+在 Codex Desktop 或支持原生 multi-agent 的 Host 中，必须优先使用界面可见的原生 worker。用户能在侧边栏或 Host 任务界面看到创建、进度和结果，主线程还必须在 commentary 中报告派发、阶段进展、审查和验证状态。不要把临时 Codex CLI worker 与原生可见 worker 混为一谈：前者虽然是独立上下文，却只在终端后台运行，通常不会显示为独立任务。
+
+只有原生 multi-agent 能力不可用或实际创建失败后，临时 CLI worker 才可作为 fallback。启动前必须明确说明原因、不可见性和影响；Host 能请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback，原生创建失败即报告 `BLOCKED`。Host 无法创建任何子线程时，任务也必须停止，不能降级为主线程实施。基座只分发这种约束和配置，不能自行调用 Codex Host API；是否真正创建子线程应由 Host 事件或子线程结果验证，不能由 Python 单测伪装证明。
 
 策略与模型映射位于 `.ai/project/config.json` 的 `extensions.settings.codex-model-routing`。普通 worker 默认使用 `gpt-5.6-terra + low`；复杂度或风险证据充分时才提高推理强度。
 
@@ -152,7 +154,7 @@ Host 无法创建子线程时，任务必须停止并报告 `BLOCKED`，不能�
 python3 /path/to/new-ai-project-base/scripts/adopt.py /path/to/my-project --update
 ```
 
-更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束，项目自定义 `default_implementation_agents` 与 `max_parallel_implementation_agents` 会保留；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认，项目自定义模型保持不变。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
+更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束；2.2.0 更新会补入原生可见 worker 优先、CLI fallback 告知确认与可见请求禁止 fallback 的契约。项目自定义 `default_implementation_agents`、`max_parallel_implementation_agents` 与调度 profile 都会保留；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认，项目自定义模型保持不变。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
 
 建议先预览：
 

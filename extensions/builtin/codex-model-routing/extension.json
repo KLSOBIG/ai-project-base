@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "codex-model-routing",
   "name": "Codex 模型成本路由",
-  "version": "2.2.0",
-  "description": "强制主线程只编排与审查；所有写入和验证由低成本工作子线程完成。",
+  "version": "2.2.1",
+  "description": "强制主线程只编排与审查；优先使用 Host 界面可见的原生工作子线程完成写入和验证。",
   "instructions": "instructions.md"
 }
