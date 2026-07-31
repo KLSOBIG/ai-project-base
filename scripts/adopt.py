@@ -20,6 +20,11 @@ LEGACY_BASE_COMMANDS = (
     "archive_task.py",
     "adopt.py",
 )
+OLD_ROUTING_PROFILE_DEFAULTS = {
+    "standard": {"model": "gpt-5.6-terra", "reasoning_effort": "medium"},
+    "complex": {"model": "gpt-5.6-terra", "reasoning_effort": "high"},
+    "critical": {"model": "gpt-5.6-sol", "reasoning_effort": "high"},
+}
 
 
 def load_manifest(source: Path) -> tuple[dict, str]:
@@ -181,6 +186,29 @@ def migrate_v2_config(defaults: dict, config: dict) -> bool:
     if config.get("schema_version") != 2:
         config["schema_version"] = 2
         changed = True
+    extensions = config.get("extensions")
+    default_extensions = defaults.get("extensions")
+    settings = extensions.get("settings", {}) if isinstance(extensions, dict) else {}
+    default_settings = (
+        default_extensions.get("settings", {})
+        if isinstance(default_extensions, dict)
+        else {}
+    )
+    routing = settings.get("codex-model-routing") if isinstance(settings, dict) else None
+    default_routing = (
+        default_settings.get("codex-model-routing")
+        if isinstance(default_settings, dict)
+        else None
+    )
+    if isinstance(routing, dict) and isinstance(default_routing, dict):
+        profiles = routing.get("profiles")
+        default_profiles = default_routing.get("profiles")
+        if isinstance(profiles, dict) and isinstance(default_profiles, dict):
+            for name, old_default in OLD_ROUTING_PROFILE_DEFAULTS.items():
+                new_default = default_profiles.get(name)
+                if profiles.get(name) == old_default and isinstance(new_default, dict):
+                    profiles[name] = copy.deepcopy(new_default)
+                    changed = True
     return changed
 
 
@@ -264,8 +292,6 @@ def update_gitignore(target: Path, lines: list[str], dry_run: bool) -> str:
 def integrate_existing_agents(target: Path, dry_run: bool) -> str:
     path = target / "AGENTS.md"
     current = path.read_text(encoding="utf-8")
-    if AGENTS_BEGIN_MARKER in current or ".ai/base/protocol/ai-protocol.md" in current:
-        return "keep-integrated"
     block = "\n".join(
         (
             AGENTS_BEGIN_MARKER,
@@ -277,9 +303,22 @@ def integrate_existing_agents(target: Path, dry_run: bool) -> str:
             "4. 已启用扩展的 `instructions`。",
             "",
             "优先运行 `python3 .ai/base/scripts/context.py \"当前任务描述\"`。",
+            "代码任务达到已启用调度策略的强制委派条件时，主线程必须先启动实施子线程；环境不支持时必须在修改前说明降级原因。",
             AGENTS_END_MARKER,
         )
     )
+    if AGENTS_BEGIN_MARKER in current and AGENTS_END_MARKER in current:
+        before, rest = current.split(AGENTS_BEGIN_MARKER, 1)
+        _, after = rest.split(AGENTS_END_MARKER, 1)
+        prefix = before.rstrip()
+        updated = prefix + ("\n\n" if prefix else "") + block + after
+        if updated == current:
+            return "keep-integrated"
+        if not dry_run:
+            path.write_text(updated, encoding="utf-8")
+        return "update-integration"
+    if ".ai/base/protocol/ai-protocol.md" in current:
+        return "keep-integrated"
     if not dry_run:
         path.write_text(current.rstrip() + "\n\n" + block + "\n", encoding="utf-8")
     return "integrate"
@@ -473,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
 
     config_path = target / ".ai/project/config.json"
     config_created = any(action == "create" and rel == ".ai/project/config.json" for action, rel in actions)
-    if config_path.is_file() and not args.dry_run:
+    if config_path.is_file():
         try:
             config = load_json(config_path)
             defaults = load_json(template_config_path(source, manifest, mode))
@@ -484,10 +523,12 @@ def main(argv: list[str] | None = None) -> int:
             config.setdefault("project", {})["name"] = target.name
             config.setdefault("project", {})["description"] = "请填写项目说明"
             config.setdefault("project", {})["template_repository"] = False
-            config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            if not args.dry_run:
+                config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             actions.append(("initialize", ".ai/project/config.json"))
         elif migrate_v2_config(defaults, config):
-            config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            if not args.dry_run:
+                config_path.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             actions.append(("migrate", ".ai/project/config.json defaults"))
 
     gitignore_lines = [str(item) for item in manifest.get("gitignore_block", [])]

@@ -107,6 +107,22 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project
 python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 ```
 
+## 代码实施调度
+
+默认启用的 `codex-model-routing` 扩展使用 Host Agent 原生子线程降低主线程上下文和推理成本。它不是常驻编排服务，但对支持子线程的 Codex 环境提供明确的实施规则：
+
+- 主线程负责需求、边界、计划、审查和最终验收；
+- 一个低成本子线程负责边界清晰的代码实施和针对性测试；
+- 预计修改至少 3 个实现相关文件时必须委派；
+- 跨至少 2 个模块、包、服务或层时必须委派；
+- 安全、权限、并发、事务、持久化、迁移和公共兼容变更必须委派；
+- 用户明确要求子线程或低成本模型实施时必须委派；
+- 只有最多 2 个实现文件、单模块且低风险的任务可以由主线程直接完成。
+
+默认只启动一个实施子线程，避免多线程重复读取上下文。环境不支持子线程时，主线程必须在修改代码前说明原因和降级方案，不能静默绕过策略。
+
+阈值和模型映射位于 `.ai/project/config.json` 的 `extensions.settings.codex-model-routing`。项目可以覆盖内置扩展；基座默认让普通实施使用 `gpt-5.6-terra + low`，只有复杂度或风险证据充分时才提高推理强度。
+
 ## 日常开发流程
 
 每个任务从业务项目根目录开始。
@@ -118,7 +134,7 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
    python3 .ai/base/scripts/context.py "实现订单退款幂等"
    ```
 
-3. 修改代码并执行适用验证：
+3. 按实施调度策略直接修改或先委派子线程，然后执行适用验证：
 
    ```bash
    python3 .ai/base/scripts/verify.py --profile quick
@@ -142,7 +158,7 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 python3 /path/to/new-ai-project-base/scripts/adopt.py /path/to/my-project --update
 ```
 
-更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。它不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
+更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认；项目自定义模型保持不变。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
 
 建议先预览：
 

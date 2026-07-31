@@ -74,6 +74,10 @@ class ToolTests(unittest.TestCase):
             self.assertFalse((target / "tasks").exists())
             self.assertFalse((target / "feedback").exists())
             self.assertFalse((target / "ai-project.json").exists())
+            self.assertIn(
+                ".ai/base/scripts/__pycache__/",
+                (target / ".gitignore").read_text(encoding="utf-8"),
+            )
 
             architecture = (target / ".ai/project/memory/architecture.md").read_text(
                 encoding="utf-8"
@@ -135,16 +139,70 @@ class ToolTests(unittest.TestCase):
             content = agents.read_text(encoding="utf-8")
             self.assertIn("# 业务规则", content)
             self.assertIn(".ai/base/protocol/ai-protocol.md", content)
+            self.assertIn("强制委派条件", content)
             self.assertEqual(content.count("<!-- >>> AI Project Base >>> -->"), 1)
+
+            agents.write_text(
+                content.replace(
+                    "代码任务达到已启用调度策略的强制委派条件时，主线程必须先启动实施子线程；环境不支持时必须在修改前说明降级原因。",
+                    "旧调度入口。",
+                ),
+                encoding="utf-8",
+            )
 
             second = self.adopt(target, "--update")
             self.assertEqual(second.returncode, 0, second.stdout)
+            updated = agents.read_text(encoding="utf-8")
+            self.assertIn("# 业务规则", updated)
+            self.assertIn("强制委派条件", updated)
+            self.assertNotIn("旧调度入口", updated)
+            self.assertEqual(updated.count("<!-- >>> AI Project Base >>> -->"), 1)
+
+            third = self.adopt(target, "--update")
+            self.assertEqual(third.returncode, 0, third.stdout)
+            self.assertEqual(agents.read_text(encoding="utf-8"), updated)
+
+    def test_routing_policy_requires_delegation_for_nontrivial_code(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+
+            config = json.loads(self.config_path(target).read_text(encoding="utf-8"))
+            routing = config["extensions"]["settings"]["codex-model-routing"]
+            self.assertTrue(routing["policy"]["default_delegate_implementation"])
             self.assertEqual(
-                agents.read_text(encoding="utf-8").count(
-                    "<!-- >>> AI Project Base >>> -->"
-                ),
-                1,
+                routing["policy"]["mandatory_delegate_implementation_files"], 3
             )
+            self.assertEqual(routing["policy"]["mandatory_delegate_modules"], 2)
+            self.assertEqual(routing["profiles"]["standard"]["reasoning_effort"], "low")
+            self.assertNotEqual(routing["profiles"]["critical"]["model"], "gpt-5.6-sol")
+
+            instructions = (
+                target
+                / ".ai/base/extensions/builtin/codex-model-routing/instructions.md"
+            ).read_text(encoding="utf-8")
+            self.assertIn("强制委派条件", instructions)
+            self.assertIn("至少 3 个实现相关文件", instructions)
+            self.assertIn("修改 21 个文件", instructions)
+            self.assertIn("不得静默跳过强制委派", instructions)
+
+    def test_marker_only_agents_update_has_no_leading_blank_lines(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            target.mkdir()
+            self.write(
+                target,
+                "AGENTS.md",
+                "<!-- >>> AI Project Base >>> -->\n旧入口。\n<!-- <<< AI Project Base <<< -->\n",
+            )
+
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            content = (target / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertTrue(content.startswith("<!-- >>> AI Project Base >>> -->"))
+            self.assertIn("强制委派条件", content)
+            self.assertNotIn("旧入口", content)
 
     def test_memory_check_base_passes(self) -> None:
         result = self.run_tool("scripts/memory_check.py")
@@ -365,7 +423,7 @@ class ToolTests(unittest.TestCase):
             target = Path(temp) / "project"
             first = self.adopt(target)
             self.assertEqual(first.returncode, 0, first.stdout)
-            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.0.0")
+            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.1.0")
 
             architecture = target / ".ai/project/memory/architecture.md"
             architecture.write_text("# 自定义架构\n", encoding="utf-8")
@@ -376,9 +434,30 @@ class ToolTests(unittest.TestCase):
             config["memory"].pop("thresholds", None)
             config["memory"]["required_files"] = ["AGENTS.md"]
             config["verification"]["quick"] = ["echo custom"]
+            routing = config["extensions"]["settings"]["codex-model-routing"]
+            routing.pop("policy", None)
+            routing["profiles"]["standard"] = {
+                "model": "gpt-5.6-terra",
+                "reasoning_effort": "medium",
+            }
+            routing["profiles"]["complex"] = {
+                "model": "gpt-5.6-terra",
+                "reasoning_effort": "high",
+            }
+            routing["profiles"]["critical"] = {
+                "model": "gpt-5.6-sol",
+                "reasoning_effort": "high",
+            }
+            routing["profiles"]["mechanical"]["model"] = "project-custom-model"
             config_path.write_text(
                 json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
             )
+
+            before_dry_run = config_path.read_text(encoding="utf-8")
+            dry_run = self.adopt(target, "--update", "--dry-run")
+            self.assertEqual(dry_run.returncode, 0, dry_run.stdout)
+            self.assertIn("migrate  .ai/project/config.json defaults", dry_run.stdout)
+            self.assertEqual(config_path.read_text(encoding="utf-8"), before_dry_run)
 
             update = self.adopt(target, "--update")
             self.assertEqual(update.returncode, 0, update.stdout)
@@ -388,6 +467,20 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated["verification"]["quick"], ["echo custom"])
             self.assertIn("thresholds", updated["memory"])
             self.assertIn(".ai/base/protocol/ai-protocol.md", updated["memory"]["required_files"])
+            self.assertTrue(
+                updated["extensions"]["settings"]["codex-model-routing"]["policy"][
+                    "default_delegate_implementation"
+                ]
+            )
+            updated_profiles = updated["extensions"]["settings"][
+                "codex-model-routing"
+            ]["profiles"]
+            self.assertEqual(updated_profiles["standard"]["reasoning_effort"], "low")
+            self.assertEqual(updated_profiles["complex"]["reasoning_effort"], "medium")
+            self.assertEqual(updated_profiles["critical"]["model"], "gpt-5.6-terra")
+            self.assertEqual(
+                updated_profiles["mechanical"]["model"], "project-custom-model"
+            )
 
     def test_v1_layout_requires_explicit_migration_and_preserves_content(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

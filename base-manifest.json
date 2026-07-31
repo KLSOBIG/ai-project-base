@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "2.0.0",
+  "version": "2.1.0",
   "managed": [
     {"source": "VERSION", "package": "VERSION", "target": ".ai/base/VERSION"},
     {"source": "base-manifest.json", "package": "manifest.json", "target": ".ai/base/manifest.json"},
@@ -93,6 +93,7 @@
   "gitignore_block": [
     "# AI Project Base temporary files",
     ".ai/work/",
-    ".ai-work/"
+    ".ai-work/",
+    ".ai/base/scripts/__pycache__/"
   ]
 }

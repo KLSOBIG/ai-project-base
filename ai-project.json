@@ -15,6 +15,14 @@
     ],
     "settings": {
       "codex-model-routing": {
+        "policy": {
+          "default_delegate_implementation": true,
+          "direct_max_implementation_files": 2,
+          "mandatory_delegate_implementation_files": 3,
+          "mandatory_delegate_modules": 2,
+          "default_implementation_agents": 1,
+          "max_parallel_implementation_agents": 2
+        },
         "profiles": {
           "mechanical": {
             "model": "gpt-5.6-terra",
@@ -22,14 +30,14 @@
           },
           "standard": {
             "model": "gpt-5.6-terra",
-            "reasoning_effort": "medium"
+            "reasoning_effort": "low"
           },
           "complex": {
             "model": "gpt-5.6-terra",
-            "reasoning_effort": "high"
+            "reasoning_effort": "medium"
           },
           "critical": {
-            "model": "gpt-5.6-sol",
+            "model": "gpt-5.6-terra",
             "reasoning_effort": "high"
           }
         }
