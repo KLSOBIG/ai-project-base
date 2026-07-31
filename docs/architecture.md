@@ -49,7 +49,7 @@
 
 `.ai/project/extensions/` 的同名扩展优先于 `.ai/base/extensions/builtin/`，因此项目可以在不修改基座托管文件的前提下替换策略。扩展不能覆盖核心协议、用户指令或环境安全限制。
 
-`codex-model-routing` 通过声明式阈值约束 Host Agent 的原生子线程使用：非小型代码任务默认由一个低成本子线程实施，主线程负责计划与验收。它不提供独立调度进程；Host 不支持子线程时只能显式降级。安装器会更新 `AGENTS.md` 标记范围内的基座入口，使调度要求随基座升级，同时保留标记外的项目规则。
+`codex-model-routing` 通过声明式 orchestrator-only policy 约束 Host Agent 的原生子线程使用：根主线程默认只分析、拆分、派发、只读审查、验收与 Git 发布，并只能维护任务编排元数据；父线程任务明确标记 `role=implementation worker` 或 `role=verifier-release worker` 的 worker 才可在限定范围内写入和验证，且不得递归派发。主线程完成只读审查，不强制独立 reviewer；verifier-release 可由明确授权的同一 worker 承担。它不提供独立调度进程，也不能自行调用 Host API；Host 不支持子线程时必须阻塞，而不是降级。安装器会更新 `AGENTS.md` 标记范围内的基座入口，使调度要求随基座升级，同时保留标记外的项目规则。真实子线程创建需要 Host E2E 或事件证据，Python 单测只能覆盖分发文本和配置迁移。
 
 ## v2 安装边界
 

@@ -24,12 +24,12 @@
 
 1. **理解**：读取当前任务和最小必要上下文；
 2. **计划**：在 `.ai/project/tasks/current.md` 记录可验证的步骤；
-3. **实现**：小步修改，不顺手扩张范围；
-4. **验证**：运行 `.ai/base/scripts/verify.py --profile quick`；
-5. **修复**：根据真实错误修复并重复验证；
+3. **实施**：按已启用调度策略派发 worker，小步修改，不顺手扩张范围；
+4. **验证**：由适当 worker 运行 `.ai/base/scripts/verify.py --profile quick`；
+5. **修复**：由 worker 根据真实错误修复并重复验证；
 6. **完整验证**：风险或规模需要时运行 full；
 7. **沉淀**：对照五类记忆，更新真正受影响的当前事实、决策或经验；
-8. **归档**：任务完成后运行 `.ai/base/scripts/archive_task.py`；
+8. **归档**：由 release worker 在任务完成后运行 `.ai/base/scripts/archive_task.py`；
 9. **报告**：说明改动、验证证据、风险和未完成项。
 
 验证失败不是任务结束条件。只有修复成功，或明确记录阻塞原因和可复现证据后，任务才可交付。
@@ -171,3 +171,5 @@ python3 .ai/base/scripts/memory_check.py
 - 模型、命令或供应商能力可能变化时，把易变映射放在项目配置中，把稳定判断规则放在扩展指令中。
 
 扩展格式和接入方式见 `.ai/base/extensions/README.md`。
+
+启用 `codex-model-routing` 且其 policy 声明 `orchestrator_only: true` 时，根主线程默认是 orchestrator，只能分析、拆分、派发、只读审查、验收和 Git 发布，并且只能维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才能在限定范围内写入、测试和验证，且默认不得再派发。主线程审查不强制独立 reviewer；最终 verifier-release 可由明确授权的同一 worker 承担。Host 无子线程能力时停止并报告 `BLOCKED`。这是一项 Host 行为契约：仓库只能分发规则和配置，不能自行创建 Host 子线程。

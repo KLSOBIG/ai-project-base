@@ -25,6 +25,14 @@
 
 - 待填写兼容性、安全性、性能或时间约束。
 
+## 角色分工
+
+- 根主线程（默认 orchestrator）：分析、范围与计划、拆分、派发、只读审查、验收、Git 发布和任务编排元数据；不得修改实现或运行验证；
+- implementation worker：仅当父线程任务明确包含 `role=implementation worker` 时，才可在限定范围内写入、测试和针对性验证；默认不得再派发；
+- verifier-release worker：仅当父线程任务明确包含 `role=verifier-release worker` 时，才可执行最终验证、失败修复、记忆收口和任务归档；默认不得再派发。可明确授权同一 worker 继续承担。
+
+启用 orchestrator-only policy 时，主线程完成只读审查，不强制独立 reviewer。Host 无子线程能力应记录为 `BLOCKED`；主线程不得降级实施或运行验证。
+
 ## 计划
 
 - [ ] 阅读相关上下文；

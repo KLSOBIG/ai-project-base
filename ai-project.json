@@ -16,10 +16,10 @@
     "settings": {
       "codex-model-routing": {
         "policy": {
-          "default_delegate_implementation": true,
-          "direct_max_implementation_files": 2,
-          "mandatory_delegate_implementation_files": 3,
-          "mandatory_delegate_modules": 2,
+          "orchestrator_only": true,
+          "delegate_all_mutations": true,
+          "delegate_all_verification": true,
+          "unavailable_behavior": "block",
           "default_implementation_agents": 1,
           "max_parallel_implementation_agents": 2
         },

@@ -25,6 +25,12 @@ OLD_ROUTING_PROFILE_DEFAULTS = {
     "complex": {"model": "gpt-5.6-terra", "reasoning_effort": "high"},
     "critical": {"model": "gpt-5.6-sol", "reasoning_effort": "high"},
 }
+LEGACY_ROUTING_POLICY_KEYS = (
+    "default_delegate_implementation",
+    "direct_max_implementation_files",
+    "mandatory_delegate_implementation_files",
+    "mandatory_delegate_modules",
+)
 
 
 def load_manifest(source: Path) -> tuple[dict, str]:
@@ -201,6 +207,21 @@ def migrate_v2_config(defaults: dict, config: dict) -> bool:
         else None
     )
     if isinstance(routing, dict) and isinstance(default_routing, dict):
+        policy = routing.get("policy")
+        default_policy = default_routing.get("policy")
+        if isinstance(policy, dict) and isinstance(default_policy, dict):
+            if any(key in policy for key in LEGACY_ROUTING_POLICY_KEYS):
+                worker_counts = {
+                    key: policy[key]
+                    for key in (
+                        "default_implementation_agents",
+                        "max_parallel_implementation_agents",
+                    )
+                    if key in policy
+                }
+                routing["policy"] = copy.deepcopy(default_policy)
+                routing["policy"].update(worker_counts)
+                changed = True
         profiles = routing.get("profiles")
         default_profiles = default_routing.get("profiles")
         if isinstance(profiles, dict) and isinstance(default_profiles, dict):
@@ -303,7 +324,7 @@ def integrate_existing_agents(target: Path, dry_run: bool) -> str:
             "4. 已启用扩展的 `instructions`。",
             "",
             "优先运行 `python3 .ai/base/scripts/context.py \"当前任务描述\"`。",
-            "代码任务达到已启用调度策略的强制委派条件时，主线程必须先启动实施子线程；环境不支持时必须在修改前说明降级原因。",
+            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布。所有产品、框架、文档与配置写入，测试编写、格式化、构建、测试、验证和失败修复必须派发给工作子线程；主线程不得直接编码、修改文件或执行验证。Host 不支持子线程时必须停止并报告 BLOCKED，不得降级实施。",
             AGENTS_END_MARKER,
         )
     )
@@ -317,8 +338,6 @@ def integrate_existing_agents(target: Path, dry_run: bool) -> str:
         if not dry_run:
             path.write_text(updated, encoding="utf-8")
         return "update-integration"
-    if ".ai/base/protocol/ai-protocol.md" in current:
-        return "keep-integrated"
     if not dry_run:
         path.write_text(current.rstrip() + "\n\n" + block + "\n", encoding="utf-8")
     return "integrate"

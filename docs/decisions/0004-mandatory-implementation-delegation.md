@@ -1,8 +1,9 @@
 # Decision 0004：非小型代码任务默认委派实施子线程
 
-- 状态：accepted
+- 状态：superseded
 - 日期：2026-07-31
 - 相关决策：[Decision 0001](0001-protocol-extensions.md)
+- 被替代于：[Decision 0005](0005-orchestrator-only-delegation.md)
 
 ## 背景
 

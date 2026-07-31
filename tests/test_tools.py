@@ -139,12 +139,12 @@ class ToolTests(unittest.TestCase):
             content = agents.read_text(encoding="utf-8")
             self.assertIn("# 业务规则", content)
             self.assertIn(".ai/base/protocol/ai-protocol.md", content)
-            self.assertIn("强制委派条件", content)
+            self.assertIn("orchestrator-only", content)
             self.assertEqual(content.count("<!-- >>> AI Project Base >>> -->"), 1)
 
             agents.write_text(
                 content.replace(
-                    "代码任务达到已启用调度策略的强制委派条件时，主线程必须先启动实施子线程；环境不支持时必须在修改前说明降级原因。",
+                    "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布。所有产品、框架、文档与配置写入，测试编写、格式化、构建、测试、验证和失败修复必须派发给工作子线程；主线程不得直接编码、修改文件或执行验证。Host 不支持子线程时必须停止并报告 BLOCKED，不得降级实施。",
                     "旧调度入口。",
                 ),
                 encoding="utf-8",
@@ -154,7 +154,7 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(second.returncode, 0, second.stdout)
             updated = agents.read_text(encoding="utf-8")
             self.assertIn("# 业务规则", updated)
-            self.assertIn("强制委派条件", updated)
+            self.assertIn("orchestrator-only", updated)
             self.assertNotIn("旧调度入口", updated)
             self.assertEqual(updated.count("<!-- >>> AI Project Base >>> -->"), 1)
 
@@ -162,7 +162,7 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(third.returncode, 0, third.stdout)
             self.assertEqual(agents.read_text(encoding="utf-8"), updated)
 
-    def test_routing_policy_requires_delegation_for_nontrivial_code(self) -> None:
+    def test_routing_policy_is_orchestrator_only(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
@@ -170,11 +170,15 @@ class ToolTests(unittest.TestCase):
 
             config = json.loads(self.config_path(target).read_text(encoding="utf-8"))
             routing = config["extensions"]["settings"]["codex-model-routing"]
-            self.assertTrue(routing["policy"]["default_delegate_implementation"])
-            self.assertEqual(
-                routing["policy"]["mandatory_delegate_implementation_files"], 3
-            )
-            self.assertEqual(routing["policy"]["mandatory_delegate_modules"], 2)
+            policy = routing["policy"]
+            self.assertTrue(policy["orchestrator_only"])
+            self.assertTrue(policy["delegate_all_mutations"])
+            self.assertTrue(policy["delegate_all_verification"])
+            self.assertEqual(policy["unavailable_behavior"], "block")
+            self.assertNotIn("default_delegate_implementation", policy)
+            self.assertNotIn("direct_max_implementation_files", policy)
+            self.assertNotIn("mandatory_delegate_implementation_files", policy)
+            self.assertNotIn("mandatory_delegate_modules", policy)
             self.assertEqual(routing["profiles"]["standard"]["reasoning_effort"], "low")
             self.assertNotEqual(routing["profiles"]["critical"]["model"], "gpt-5.6-sol")
 
@@ -182,10 +186,14 @@ class ToolTests(unittest.TestCase):
                 target
                 / ".ai/base/extensions/builtin/codex-model-routing/instructions.md"
             ).read_text(encoding="utf-8")
-            self.assertIn("强制委派条件", instructions)
-            self.assertIn("至少 3 个实现相关文件", instructions)
-            self.assertIn("修改 21 个文件", instructions)
-            self.assertIn("不得静默跳过强制委派", instructions)
+            self.assertIn("主线程不得执行以下实际工作", instructions)
+            self.assertIn("Host 无法创建任何子线程，停止并报告 `BLOCKED`", instructions)
+            self.assertIn("不能用 Python 单测证明 Host 真的创建了子线程", instructions)
+            self.assertIn("role=implementation worker", instructions)
+            self.assertIn("role=verifier-release worker", instructions)
+            self.assertIn("worker 默认不得再派发", instructions)
+            self.assertIn("不要强制独立 reviewer", instructions)
+            self.assertNotIn("允许直接实施", instructions)
 
     def test_marker_only_agents_update_has_no_leading_blank_lines(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -201,8 +209,25 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
             content = (target / "AGENTS.md").read_text(encoding="utf-8")
             self.assertTrue(content.startswith("<!-- >>> AI Project Base >>> -->"))
-            self.assertIn("强制委派条件", content)
+            self.assertIn("orchestrator-only", content)
             self.assertNotIn("旧入口", content)
+
+    def test_existing_agents_with_protocol_path_but_no_marker_is_integrated(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            target.mkdir()
+            self.write(
+                target,
+                "AGENTS.md",
+                "# 项目规则\n\n请读取 .ai/base/protocol/ai-protocol.md。\n",
+            )
+
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            content = (target / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertIn("# 项目规则", content)
+            self.assertIn("<!-- >>> AI Project Base >>> -->", content)
+            self.assertIn("orchestrator-only", content)
 
     def test_memory_check_base_passes(self) -> None:
         result = self.run_tool("scripts/memory_check.py")
@@ -423,7 +448,7 @@ class ToolTests(unittest.TestCase):
             target = Path(temp) / "project"
             first = self.adopt(target)
             self.assertEqual(first.returncode, 0, first.stdout)
-            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.1.0")
+            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.2.0")
 
             architecture = target / ".ai/project/memory/architecture.md"
             architecture.write_text("# 自定义架构\n", encoding="utf-8")
@@ -435,7 +460,14 @@ class ToolTests(unittest.TestCase):
             config["memory"]["required_files"] = ["AGENTS.md"]
             config["verification"]["quick"] = ["echo custom"]
             routing = config["extensions"]["settings"]["codex-model-routing"]
-            routing.pop("policy", None)
+            routing["policy"] = {
+                "default_delegate_implementation": True,
+                "direct_max_implementation_files": 2,
+                "mandatory_delegate_implementation_files": 3,
+                "mandatory_delegate_modules": 2,
+                "default_implementation_agents": 3,
+                "max_parallel_implementation_agents": 4,
+            }
             routing["profiles"]["standard"] = {
                 "model": "gpt-5.6-terra",
                 "reasoning_effort": "medium",
@@ -467,11 +499,15 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated["verification"]["quick"], ["echo custom"])
             self.assertIn("thresholds", updated["memory"])
             self.assertIn(".ai/base/protocol/ai-protocol.md", updated["memory"]["required_files"])
-            self.assertTrue(
-                updated["extensions"]["settings"]["codex-model-routing"]["policy"][
-                    "default_delegate_implementation"
-                ]
-            )
+            updated_policy = updated["extensions"]["settings"]["codex-model-routing"]["policy"]
+            self.assertTrue(updated_policy["orchestrator_only"])
+            self.assertTrue(updated_policy["delegate_all_mutations"])
+            self.assertTrue(updated_policy["delegate_all_verification"])
+            self.assertEqual(updated_policy["unavailable_behavior"], "block")
+            self.assertNotIn("direct_max_implementation_files", updated_policy)
+            self.assertNotIn("mandatory_delegate_implementation_files", updated_policy)
+            self.assertEqual(updated_policy["default_implementation_agents"], 3)
+            self.assertEqual(updated_policy["max_parallel_implementation_agents"], 4)
             updated_profiles = updated["extensions"]["settings"][
                 "codex-model-routing"
             ]["profiles"]

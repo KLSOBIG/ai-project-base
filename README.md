@@ -109,19 +109,13 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 
 ## 代码实施调度
 
-默认启用的 `codex-model-routing` 扩展使用 Host Agent 原生子线程降低主线程上下文和推理成本。它不是常驻编排服务，但对支持子线程的 Codex 环境提供明确的实施规则：
+默认启用的 `codex-model-routing` 扩展采用 orchestrator-only。根主线程默认是 orchestrator，只负责需求分析、范围和计划、拆分、派发、只读审查、验收和 Git 发布，并且只可维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才获准进行限定写入和验证，且默认不得再派发。
 
-- 主线程负责需求、边界、计划、审查和最终验收；
-- 一个低成本子线程负责边界清晰的代码实施和针对性测试；
-- 预计修改至少 3 个实现相关文件时必须委派；
-- 跨至少 2 个模块、包、服务或层时必须委派；
-- 安全、权限、并发、事务、持久化、迁移和公共兼容变更必须委派；
-- 用户明确要求子线程或低成本模型实施时必须委派；
-- 只有最多 2 个实现文件、单模块且低风险的任务可以由主线程直接完成。
+默认启动一个低成本 implementation worker；只有修改集与接口依赖确实独立时才并行，最多两个。主线程负责只读审查，不强制独立 reviewer；最终验证、失败修复、任务收口和归档由 verifier-release worker 完成，也可在父线程任务中明确让同一 worker 继续承担。
 
-默认只启动一个实施子线程，避免多线程重复读取上下文。环境不支持子线程时，主线程必须在修改代码前说明原因和降级方案，不能静默绕过策略。
+Host 无法创建子线程时，任务必须停止并报告 `BLOCKED`，不能降级为主线程实施。基座只分发这种约束和配置，不能自行调用 Codex Host API；是否真正创建子线程应由 Host 事件或子线程结果验证，不能由 Python 单测伪装证明。
 
-阈值和模型映射位于 `.ai/project/config.json` 的 `extensions.settings.codex-model-routing`。项目可以覆盖内置扩展；基座默认让普通实施使用 `gpt-5.6-terra + low`，只有复杂度或风险证据充分时才提高推理强度。
+策略与模型映射位于 `.ai/project/config.json` 的 `extensions.settings.codex-model-routing`。普通 worker 默认使用 `gpt-5.6-terra + low`；复杂度或风险证据充分时才提高推理强度。
 
 ## 日常开发流程
 
@@ -134,7 +128,7 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
    python3 .ai/base/scripts/context.py "实现订单退款幂等"
    ```
 
-3. 按实施调度策略直接修改或先委派子线程，然后执行适用验证：
+3. 主线程派发 implementation worker，完成只读审查后派发 verifier-release worker，或明确让同一 worker 继续执行；由 worker 执行适用验证：
 
    ```bash
    python3 .ai/base/scripts/verify.py --profile quick
@@ -158,7 +152,7 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 python3 /path/to/new-ai-project-base/scripts/adopt.py /path/to/my-project --update
 ```
 
-更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认；项目自定义模型保持不变。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
+更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束，项目自定义 `default_implementation_agents` 与 `max_parallel_implementation_agents` 会保留；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认，项目自定义模型保持不变。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
 
 建议先预览：
 

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "codex-model-routing",
   "name": "Codex 模型成本路由",
-  "version": "2.0.0",
-  "description": "对非小型代码任务强制委派实施子线程，并按复杂度选择最低足够模型与推理强度。",
+  "version": "2.2.0",
+  "description": "强制主线程只编排与审查；所有写入和验证由低成本工作子线程完成。",
   "instructions": "instructions.md"
 }
