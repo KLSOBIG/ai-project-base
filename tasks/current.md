@@ -3,28 +3,27 @@
 ## 标识
 
 - ID：TASK-XXX
-- 状态：待 verifier/release（实施已完成）
-- 日期：2026-08-03
-- 负责人：AI
+- 状态：待开始
+- 日期：YYYY-MM-DD
+- 负责人：AI / Human
 
 ## 目标
 
-实现 worker 进度“Host 零 Token 优先、worker 直转其次、需唤醒 root 则静默”的分发契约；完成后由 root 按既有协议审核和报告。
+待填写一个可验收的目标。
 
 ## 范围
 
 ### 包含
 
-- `codex-model-routing` 配置、安装迁移、分发指令、相关文档与回归测试。
+- 待填写。
 
 ### 不包含
 
-- 不实现或模拟 Codex Host UI、Token 计费、轮询服务或新 worker 创建路径。
+- 待填写。
 
 ## 约束
 
-- 优先 0 根主线程 Token；无法达到时优先消耗 worker Token；若中间输出必须唤醒 root，则关闭中间输出。
-- 保留现有原生 worker、模型路由、可见性、fallback、生命周期、预算和完成收据约束。
+- 待填写兼容性、安全性、性能或时间约束。
 
 ## 角色分工
 
@@ -36,14 +35,12 @@
 
 ## 计划
 
-- [x] 阅读相关上下文；
-- [x] 确认现有行为和测试；
-- [x] 完成并提交已批准设计规格；
-- [x] 完成实施计划：`docs/superpowers/plans/2026-08-03-worker-progress-zero-token.md`；
-- [x] 实现最小改动；
-- [x] 增加或更新测试；
-- [x] 执行 quick 验证；
-- [x] 执行适用的 full 验证；
+- [ ] 阅读相关上下文；
+- [ ] 确认现有行为和测试；
+- [ ] 实现最小改动；
+- [ ] 增加或更新测试；
+- [ ] 执行 quick 验证；
+- [ ] 执行适用的 full 验证；
 - [ ] 对照五类记忆完成收口；
 - [ ] 将任务状态设为完成并归档。
 
@@ -51,15 +48,14 @@
 
 | 命令或检查 | 状态 | 证据/说明 |
 |---|---|---|
-| `python3 scripts/verify.py --profile quick` | 通过 | 2026-08-03：23 tests 通过。 |
-| `python3 scripts/verify.py --profile full` | 通过 | 2026-08-03：memory check、23 tests、compileall 通过。 |
+| `python3 scripts/verify.py --profile quick` | 未执行 | |
 
 ## 发现与临时假设
 
 > 未确认的内容只能留在这里或 `.ai-work/`，不得直接进入长期记忆。
 
-- Host 是否可以零 Token 显示生命周期、或不唤醒 root 直转 worker 消息，属于 Host 运行时能力；仓库仅分发策略，不能自行证明。
+- 暂无。
 
 ## 完成摘要
 
-- implementation worker 已完成；待 verifier/release 审核、收口和归档。Host 运行时 Token/唤醒行为仍需 Host 集成证据，仓库验证不能证明。
+- 待完成后填写。
