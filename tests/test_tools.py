@@ -280,6 +280,12 @@ class ToolTests(unittest.TestCase):
             self.assertIn("stat_receipt_and_risk_hunks", instructions)
             self.assertIn("same_tree_and_verification_config", instructions)
             self.assertIn("spawn_native_within_budget", instructions)
+            self.assertIn("host_lifecycle_zero_token_preferred", instructions)
+            self.assertIn("`worker_direct`", instructions)
+            self.assertIn("`silent`", instructions)
+            self.assertIn("不得轮询", instructions)
+            self.assertIn("完成收据", instructions)
+            self.assertNotIn("主线程必须在 commentary 和 Host 可见事件中报告派发、阶段进展", instructions)
             self.assertNotIn("或等价 " + "API", instructions)
             self.assertNotIn("允许直接实施", instructions)
 

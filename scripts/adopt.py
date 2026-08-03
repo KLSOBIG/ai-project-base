@@ -31,6 +31,12 @@ LEGACY_ROUTING_POLICY_KEYS = (
     "mandatory_delegate_implementation_files",
     "mandatory_delegate_modules",
 )
+LEGACY_WORKER_PROGRESS_REPORTING = "required"
+WORKER_PROGRESS_POLICY_KEYS = (
+    "worker_progress_reporting",
+    "worker_progress_fallback_order",
+    "worker_progress_root_wakeup",
+)
 VISIBLE_WORKER_POLICY_KEYS = (
     "native_worker_strategy",
     "cli_worker_fallback",
@@ -260,10 +266,19 @@ def migrate_v2_config(defaults: dict, config: dict) -> bool:
             # Later policy additions only fill missing contracts so project
             # worker counts and any other customization remain untouched.
             else:
-                for key in (*VISIBLE_WORKER_POLICY_KEYS, *NATIVE_DISPATCH_POLICY_KEYS):
+                for key in (
+                    *VISIBLE_WORKER_POLICY_KEYS,
+                    *WORKER_PROGRESS_POLICY_KEYS,
+                    *NATIVE_DISPATCH_POLICY_KEYS,
+                ):
                     if key not in policy and key in default_policy:
                         policy[key] = copy.deepcopy(default_policy[key])
                         changed = True
+                if policy.get("worker_progress_reporting") == LEGACY_WORKER_PROGRESS_REPORTING:
+                    policy["worker_progress_reporting"] = copy.deepcopy(
+                        default_policy["worker_progress_reporting"]
+                    )
+                    changed = True
                 if (
                     policy.get("worker_summary_max_chars") == 4000
                     and default_policy.get("worker_summary_max_chars") == 2000
