@@ -39,6 +39,7 @@
 - [x] 阅读相关上下文；
 - [x] 确认现有行为和测试；
 - [x] 完成并提交已批准设计规格；
+- [x] 完成实施计划：`docs/superpowers/plans/2026-08-03-worker-progress-zero-token.md`；
 - [ ] 实现最小改动；
 - [ ] 增加或更新测试；
 - [ ] 执行 quick 验证；
