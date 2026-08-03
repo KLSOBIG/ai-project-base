@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 - 2026-08-03
+
+- 只接受当前父任务通过 `collaboration.spawn_agent` 创建的原生 worker；`create_thread`、独立任务和新会话不再能冒充 worker 或作为 fallback；
+- 派发必须从启用 profile 显式传入模型、推理强度与有限上下文继承，避免 worker 静默沿用主模型；
+- 台账新增派发 API、父任务、请求和实际模型证据；模型不匹配或使用主模型时停止并 `BLOCKED`，除非用户明确批准升级；
+- 更新安装迁移、下游模板、协议、架构和回归测试，并保留自定义 profile 与未知 policy。
+
 ## 2.3.0 - 2026-08-03
 
 - 为原生 worker 派发加入 `not_attempted`、`request_error`、`created` 证据状态机；错误工具路由不再被误报为接口失败；

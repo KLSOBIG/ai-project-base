@@ -113,7 +113,9 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 
 默认启动一个低成本 implementation worker；只有修改集与接口依赖确实独立时才并行，默认最多两个。每个顶层主任务累计最多创建 4 个原生 worker，该创建预算与最大并行数独立，且不会因 worker 完成而返还。修复、返工和最终验证优先通过 `followup_task` 复用原 worker 或其他已完成/空闲 worker；没有合理复用对象且预算用尽时停止并报告 `BLOCKED`。
 
-在 Codex Desktop 或支持原生 multi-agent 的 Host 中，必须优先使用界面可见的原生 worker。用户能在侧边栏或 Host 任务界面看到创建、进度和结果，主线程还必须在 commentary 中报告派发、阶段进展、审查和验证状态。不要把临时 Codex CLI worker 与原生可见 worker 混为一谈：前者虽然是独立上下文，却只在终端后台运行，通常不会显示为独立任务。
+在 Codex Desktop 或支持原生 multi-agent 的 Host 中，worker 只能由当前父任务实际调用 `collaboration.spawn_agent` 创建。`create_thread`、独立任务或新会话是用户拥有的并列任务，不是 worker，不计为合规派发且不得作为 fallback。用户能在侧边栏或 Host 任务界面看到原生 worker 的创建、进度和结果，主线程还必须在 commentary 中报告派发、阶段进展、审查和验证状态。不要把临时 Codex CLI worker 与原生可见 worker 混为一谈：前者虽然是独立上下文，却只在终端后台运行，通常不会显示为独立任务。
+
+派发前从启用配置选择 profile，并显式指定 `model`、`reasoning_effort` 和 `fork_turns="none"` 或有限正整数。禁止省略模型参数或使用 `all`/完整继承路径，使 worker 沿用主模型。台账至少记录派发 API、父任务、worker ID、请求 profile/model/effort；Host 可观测时还记录实际模型和 mismatch 状态，不可观测时只验证真实请求参数，不能伪造实际模型。实际模型不匹配或使用主模型时不算合规创建，必须 `BLOCKED`，除非用户明确批准升级。
 
 派发状态只能是 `not_attempted`、`request_error` 或 `created`：文字说明、`functions.exec`、错误工具路由或没有 Host 返回值均为 `not_attempted`；只有实际 `spawn_agent` 返回明确错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`。同一派发最多两次真实原生调用。连续未实际发出 `followup_task`/`spawn_agent` 的错误路由达到纠正上限后，仍保持 `not_attempted` 并报告 `BLOCKED`，不能谎报接口失败或触发 CLI fallback。
 
@@ -158,7 +160,7 @@ worker 生命周期为 `created -> running -> completed -> summarized -> release
 python3 /path/to/new-ai-project-base/scripts/adopt.py /path/to/my-project --update
 ```
 
-更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束；2.2.0 更新会补入原生可见 worker 契约；未发布的 2.2.2 派发证据修复合并进 2.3.0，后者还补入累计创建预算、复用、生命周期、有界摘要、日志目录和错误路由纠正上限。项目自定义模型 profile、worker 数量、并行上限和已有策略值都会保留，只补缺失键；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
+更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束；2.2.0 更新会补入原生可见 worker 契约；2.3.0 补入累计创建预算、复用、生命周期、有界摘要、日志目录和错误路由纠正上限；2.4.0 补入唯一原生 `spawn_agent` 派发、显式 profile/model/effort、有限上下文继承和模型验收契约。项目自定义模型 profile、worker 数量、并行上限、未知 policy 和已有策略值都会保留，只补缺失键；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
 
 建议先预览：
 

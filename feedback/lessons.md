@@ -34,6 +34,15 @@
 - 验证方式：回归测试检查状态键、两次尝试上限、迁移保留自定义配置和分发文本；实际 worker 创建以 `spawn_agent` 返回或 Host 创建事件为证据；
 - 不适用情况：Host 明确不提供原生派发能力时，可把能力缺失记录为不可用证据，无需伪造一次请求错误。
 
+## 独立任务不等于当前父任务的低成本 Worker
+
+- 适用范围：Codex Desktop 或任何同时提供独立任务与原生 multi-agent worker 的 Host；
+- 现象：`create_thread` 或新会话被表述为 worker，且省略模型参数后继承 `GPT-5.6 Sol` 等主模型；
+- 根因：worker 身份只按“独立上下文”判断，未把派发 API、父任务、显式 profile/model/effort、有限继承和实际模型证据作为共同门槛；
+- 解决方式：只接受当前父任务的 `collaboration.spawn_agent`；禁止独立任务 fallback；显式传入 profile 模型、推理强度与 `fork_turns="none"` 或有限正整数，记录请求和可观测的实际模型；不匹配或主模型使用即 `BLOCKED`，除非用户明确批准升级；
+- 验证方式：回归测试检查 policy、安装迁移、保留自定义配置及分发文本中 `create_thread` 与 `GPT-5.6 Sol` 情形；真实创建与实际模型仍以 Host 事件为证据；
+- 不适用情况：用户明确创建独立任务时，该任务仍可存在，但不能作为当前任务 worker 的合规证据。
+
 ## 并行上限不能替代累计创建预算
 
 - 适用范围：多轮实现、审查返工和最终验证都通过原生 worker 完成的 orchestrator-only 任务；

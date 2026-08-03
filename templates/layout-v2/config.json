@@ -24,6 +24,22 @@
           "cli_worker_fallback": "notify_and_confirm",
           "require_native_when_user_requests_visibility": true,
           "worker_progress_reporting": "required",
+          "native_worker_dispatch_api": "collaboration.spawn_agent",
+          "independent_thread_worker_fallback": "forbidden",
+          "require_explicit_worker_profile": true,
+          "require_explicit_worker_model_and_reasoning_effort": true,
+          "worker_fork_turns": "none_or_positive_integer",
+          "dispatch_evidence_fields": [
+            "dispatch_api",
+            "parent_task",
+            "worker_id",
+            "requested_profile",
+            "requested_model",
+            "requested_reasoning_effort",
+            "actual_model",
+            "model_mismatch_status"
+          ],
+          "model_mismatch_behavior": "block_unless_user_approved_upgrade",
           "native_dispatch_states": [
             "not_attempted",
             "request_error",

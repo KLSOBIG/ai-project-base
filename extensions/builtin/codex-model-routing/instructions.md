@@ -46,7 +46,11 @@ worker 首次创建采用 `created -> running -> completed -> summarized -> rele
 
 ## 可见的 Codex Host 派发
 
-在 Codex Desktop 或任何支持原生 multi-agent 的 Host 中，主线程必须实际调用 Host 原生 multi-agent API 创建 worker；Codex Desktop 使用 `spawn_agent`。不得只在文本中计划“应当派发”，也不得把临时 Codex CLI 进程说成与界面可见的原生 worker 相同。派发前选择配置中最低足够的 profile：机械工作使用 `mechanical`，清晰的单模块实施使用 `standard`，跨模块局部设计使用 `complex`，高风险独立审查使用 `critical`。指定模型不可用时，在原生子智能体中选择当前 Host 支持的最低成本 profile。
+在 Codex Desktop 或任何支持原生 multi-agent 的 Host 中，worker 只能由当前父任务实际调用 Host 原生 multi-agent API 创建；Codex Desktop 必须使用 `collaboration.spawn_agent`。`create_thread`、独立任务或新会话属于用户拥有的并列任务，不是当前任务的 worker，不计为合规派发，绝不得作为原生 worker 的 fallback。不得只在文本中计划“应当派发”，也不得把临时 Codex CLI 进程说成与界面可见的原生 worker 相同。
+
+派发前从启用配置选择最低足够的 profile：机械工作使用 `mechanical`，清晰的单模块实施使用 `standard`，跨模块局部设计使用 `complex`，高风险独立审查使用 `critical`。每次 `spawn_agent` 必须显式传入所选 profile 的 `model` 和 `reasoning_effort`；不得省略参数而继承主线程模型。为使这种显式低成本路由可用，`fork_turns` 必须为 `none` 或有限正整数，禁止 `all` 或完整继承路径。指定模型不可用时，只能选择当前 Host 支持的最低成本 profile；不得静默升级到主模型。
+
+派发台账必须记录 `dispatch_api`、`parent_task`、`worker_id`、`requested_profile`、`requested_model`、`requested_reasoning_effort`、`actual_model` 和 `model_mismatch_status`。`actual_model` 仅在 Host 可观测时记录；不可观测时必须明确为不可观测，并至少保留真实请求参数作为证据，绝不得伪造实际模型。Host 可观测到实际模型不匹配、或 worker 使用主模型时，该 worker 不算合规 `created`，停止并报告 `BLOCKED`，除非用户明确批准该次模型升级。
 
 ### 派发状态机与证据门槛
 
@@ -54,7 +58,7 @@ worker 首次创建采用 `created -> running -> completed -> summarized -> rele
 
 1. `not_attempted`：尚未成功发出原生 `spawn_agent` 工具调用。文字说明、`functions.exec`、其他错误工具调用、工具选择/路由错误或没有 Host 返回值都属于此状态，不是接口失败。必须纠正工具选择后重试原生调用，绝不得因此触发 CLI fallback。
 2. `request_error`：实际 `spawn_agent` 调用已经发出，且 Host 返回明确错误。记录每次调用的真实错误类别和摘要；参数或 schema 错误应修正参数后重试，能力不可用或服务端错误才可进入 fallback 判定。
-3. `created`：实际 `spawn_agent` 返回 worker/task 标识，或 Host 提供可观察的 worker 创建事件。只有这些证据才可声明原生 worker 已创建；随后继续报告可见进展和最终结果。
+3. `created`：实际 `collaboration.spawn_agent` 返回当前父任务的 worker/task 标识，或 Host 提供可观察的 worker 创建事件，且请求参数已显式包含启用 profile 的 `model` 和 `reasoning_effort`、`fork_turns` 为 `none` 或有限正整数，并且没有可观测的模型不匹配。只有这些证据才可声明合规原生 worker 已创建；随后继续报告可见进展和最终结果。
 
 同一原生派发最多尝试两次。第一次若是参数/schema 错误，修正后再调用一次；第二次仍返回明确错误时，才按错误类别判定能力不可用、服务端失败或 `BLOCKED`。不得把“没有发出工具调用”计入尝试次数或伪造 `request_error`。若 Host 不提供 `spawn_agent`，可将该能力缺失记录为明确的不可用证据。
 
@@ -95,6 +99,13 @@ worker 返回主线程的内容不得超过 `worker_summary_max_chars`，并使�
 - `cli_worker_fallback: "notify_and_confirm"`：仅原生能力不可用或创建失败时可使用 CLI worker，并先告知影响、可请求时确认；
 - `require_native_when_user_requests_visibility: true`：用户要求可见过程时禁止 CLI fallback；
 - `worker_progress_reporting: "required"`：主线程在 commentary 中报告派发、进展、审查和验证；
+- `native_worker_dispatch_api: "collaboration.spawn_agent"`：当前父任务创建 worker 的唯一合规 API；
+- `independent_thread_worker_fallback: "forbidden"`：`create_thread`、独立任务和新会话不是 worker，不能作为 fallback；
+- `require_explicit_worker_profile: true`：每次派发先选择启用配置中的 profile；
+- `require_explicit_worker_model_and_reasoning_effort: true`：`spawn_agent` 必须显式传入 profile 的模型和推理强度；
+- `worker_fork_turns: "none_or_positive_integer"`：禁止 `all`/完整上下文继承，以支持显式低成本模型；
+- `dispatch_evidence_fields`：台账必须记录派发 API、父任务、worker ID、请求 profile/model/effort、实际模型和不匹配状态；实际模型不可观测时保留请求参数证据；
+- `model_mismatch_behavior: "block_unless_user_approved_upgrade"`：实际模型不匹配或使用主模型时不算合规 `created`，除非用户明确批准升级；
 - `native_dispatch_states: ["not_attempted", "request_error", "created"]`：原生派发的唯一状态与证据门槛；
 - `native_dispatch_max_attempts: 2`：同一原生派发最多两次真实 `spawn_agent` 调用；
 - `native_tool_route_correction_max_attempts: 2`：连续错误路由的纠正上限；达到后仍为 `not_attempted` 并 `BLOCKED`；

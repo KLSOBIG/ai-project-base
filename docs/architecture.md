@@ -51,7 +51,7 @@
 
 `codex-model-routing` 通过声明式 orchestrator-only policy 约束 Host Agent 的原生子线程使用：根主线程只分析、拆分、派发、只读审查、验收与 Git 发布；明确标记角色的 worker 才可写入和验证。调度由两个独立资源约束控制：每个顶层主任务的累计创建预算限制整个任务成功创建的 worker 总数，最大并行数限制同时运行数。Host 优先用 `followup_task` 复用产生实现的 worker 或其他已完成/空闲 worker，只有无法合理复用且预算允许时才 `spawn_agent`。
 
-worker 调度生命周期为 `created -> running -> completed -> summarized -> released`。有界结构化摘要进入主线程，完整日志进入临时工作目录；`released` 仅解除调度器活跃占用，可重新取得，不删除、不归档 Codex UI 历史，也不返还创建预算。顶层任务归档与子智能体物理删除分属项目任务工具和 Host 能力边界。派发证据状态机仍只有 `not_attempted`、`request_error`、`created`；错误工具路由达到纠正上限时仍保持 `not_attempted` 并 `BLOCKED`，只有真实 `spawn_agent` 错误才可进入失败处理。扩展不提供运行时调度进程，也不能自行调用、释放或删除 Host worker；Python 单测只覆盖分发文本和配置迁移，真实生命周期需要 Host E2E 或事件证据。
+worker 只能由当前父任务的 `collaboration.spawn_agent` 创建；`create_thread`、独立任务和新会话都不是 worker，不能计为派发或充当 fallback。派发从配置 profile 显式传入模型、推理强度和非完整继承的 `fork_turns`，并记录请求与 Host 可观测的实际模型；不可观测时保留请求参数证据。模型不匹配或沿用主模型不构成合规创建，除非用户明确批准升级。worker 调度生命周期为 `created -> running -> completed -> summarized -> released`。有界结构化摘要进入主线程，完整日志进入临时工作目录；`released` 仅解除调度器活跃占用，可重新取得，不删除、不归档 Codex UI 历史，也不返还创建预算。顶层任务归档与子智能体物理删除分属项目任务工具和 Host 能力边界。派发证据状态机仍只有 `not_attempted`、`request_error`、`created`；错误工具路由达到纠正上限时仍保持 `not_attempted` 并 `BLOCKED`，只有真实 `spawn_agent` 错误才可进入失败处理。扩展不提供运行时调度进程，也不能自行调用、释放或删除 Host worker；Python 单测只覆盖分发文本和配置迁移，真实生命周期需要 Host E2E 或事件证据。
 
 ## v2 安装边界
 

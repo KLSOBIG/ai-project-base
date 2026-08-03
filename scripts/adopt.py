@@ -38,6 +38,13 @@ VISIBLE_WORKER_POLICY_KEYS = (
     "worker_progress_reporting",
 )
 NATIVE_DISPATCH_POLICY_KEYS = (
+    "native_worker_dispatch_api",
+    "independent_thread_worker_fallback",
+    "require_explicit_worker_profile",
+    "require_explicit_worker_model_and_reasoning_effort",
+    "worker_fork_turns",
+    "dispatch_evidence_fields",
+    "model_mismatch_behavior",
     "native_dispatch_states",
     "native_dispatch_max_attempts",
     "native_tool_route_correction_max_attempts",
@@ -352,7 +359,7 @@ def integrate_existing_agents(target: Path, dry_run: bool) -> str:
             "4. 已启用扩展的 `instructions`。",
             "",
             "优先运行 `python3 .ai/base/scripts/context.py \"当前任务描述\"`。",
-            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布，所有写入和验证必须派发给 worker。默认一个 implementation worker；修复、返工和最终验证优先用 `followup_task` 复用原 worker。每个顶层主任务累计创建预算默认 4，与最大并行数独立；无合理复用对象且预算耗尽时 BLOCKED。worker 生命周期为 `created -> running -> completed -> summarized -> released`；`released` 仅是逻辑释放，不删除或归档 Codex UI 历史。返回主线程的结构化摘要有长度上限，完整日志写 `.ai/work/`。优先实际调用 Host 界面可见的原生 multi-agent API。文字说明、`functions.exec` 或错误工具路由均是 `not_attempted`；连续错误路由达到纠正上限后仍保持 `not_attempted` 并 BLOCKED，不得谎报接口失败或触发 CLI fallback。只有实际 `spawn_agent` 返回错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`；同一原生派发最多两次真实调用。用户要求可见子智能体时禁止 CLI fallback，真实原生请求失败即 BLOCKED。Host 不支持子线程时必须停止，不得降级实施。顶层任务归档与子智能体物理删除不得混同；Host 没有删除/归档子智能体 API 时明确记录该边界。",
+            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布，所有写入和验证必须派发给 worker。worker 只能由当前父任务实际调用 `collaboration.spawn_agent` 创建；`create_thread`、独立任务或新会话不是 worker，不计为合规派发，也不得作为 fallback。派发前从启用配置选择 profile，并显式传入 `model`、`reasoning_effort` 和 `fork_turns=\"none\"` 或有限正整数，禁止 `all`/完整继承导致 worker 使用主模型。记录 dispatch API、父任务、worker ID、请求 profile/model/effort；Host 可观测时还记录实际模型和 mismatch 状态，不可观测时只验证请求参数证据。实际模型不匹配或使用主模型时不算合规 `created`，必须 BLOCKED，除非用户明确批准升级。默认一个 implementation worker；修复、返工和最终验证优先用 `followup_task` 复用原 worker。每个顶层主任务累计创建预算默认 4，与最大并行数独立；无合理复用对象且预算耗尽时 BLOCKED。worker 生命周期为 `created -> running -> completed -> summarized -> released`；`released` 仅是逻辑释放，不删除或归档 Codex UI 历史。返回主线程的结构化摘要有长度上限，完整日志写 `.ai/work/`。文字说明、`functions.exec` 或错误工具路由均是 `not_attempted`；连续错误路由达到纠正上限后仍保持 `not_attempted` 并 BLOCKED，不得谎报接口失败或触发 CLI fallback。只有实际 `spawn_agent` 返回错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`；同一原生派发最多两次真实调用。用户要求可见子智能体时禁止 CLI fallback，真实原生请求失败即 BLOCKED。Host 不支持子线程时必须停止，不得降级实施。顶层任务归档与子智能体物理删除不得混同；Host 没有删除/归档子智能体 API 时明确记录该边界。",
             AGENTS_END_MARKER,
         )
     )

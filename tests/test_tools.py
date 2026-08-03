@@ -180,6 +180,30 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(policy["require_native_when_user_requests_visibility"])
             self.assertEqual(policy["worker_progress_reporting"], "required")
             self.assertEqual(
+                policy["native_worker_dispatch_api"], "collaboration.spawn_agent"
+            )
+            self.assertEqual(policy["independent_thread_worker_fallback"], "forbidden")
+            self.assertTrue(policy["require_explicit_worker_profile"])
+            self.assertTrue(policy["require_explicit_worker_model_and_reasoning_effort"])
+            self.assertEqual(policy["worker_fork_turns"], "none_or_positive_integer")
+            self.assertEqual(
+                policy["dispatch_evidence_fields"],
+                [
+                    "dispatch_api",
+                    "parent_task",
+                    "worker_id",
+                    "requested_profile",
+                    "requested_model",
+                    "requested_reasoning_effort",
+                    "actual_model",
+                    "model_mismatch_status",
+                ],
+            )
+            self.assertEqual(
+                policy["model_mismatch_behavior"],
+                "block_unless_user_approved_upgrade",
+            )
+            self.assertEqual(
                 policy["native_dispatch_states"],
                 ["not_attempted", "request_error", "created"],
             )
@@ -225,8 +249,40 @@ class ToolTests(unittest.TestCase):
             self.assertIn("不删除、不归档 Codex UI", instructions)
             self.assertIn("结构化摘要", instructions)
             self.assertIn("连续错误路由", instructions)
+            self.assertIn("`create_thread`、独立任务或新会话", instructions)
+            self.assertIn("`collaboration.spawn_agent`", instructions)
+            self.assertIn("显式传入所选 profile 的 `model` 和 `reasoning_effort`", instructions)
+            self.assertIn("`fork_turns` 必须为 `none` 或有限正整数", instructions)
+            self.assertIn("实际模型不匹配", instructions)
             self.assertNotIn("或等价 " + "API", instructions)
             self.assertNotIn("允许直接实施", instructions)
+
+    def test_create_thread_and_sol_are_not_valid_worker_routing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+
+            config = json.loads(self.config_path(target).read_text(encoding="utf-8"))
+            routing = config["extensions"]["settings"]["codex-model-routing"]
+            policy = routing["policy"]
+            self.assertEqual(
+                policy["native_worker_dispatch_api"], "collaboration.spawn_agent"
+            )
+            self.assertEqual(policy["independent_thread_worker_fallback"], "forbidden")
+            self.assertTrue(
+                policy["require_explicit_worker_model_and_reasoning_effort"]
+            )
+            self.assertEqual(policy["worker_fork_turns"], "none_or_positive_integer")
+            self.assertTrue(
+                all(
+                    profile["model"] != "gpt-5.6-sol"
+                    for profile in routing["profiles"].values()
+                )
+            )
+            lessons = (ROOT / "feedback/lessons.md").read_text(encoding="utf-8")
+            self.assertIn("`create_thread`", lessons)
+            self.assertIn("`GPT-5.6 Sol`", lessons)
 
     def test_marker_only_agents_update_has_no_leading_blank_lines(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -481,7 +537,7 @@ class ToolTests(unittest.TestCase):
             target = Path(temp) / "project"
             first = self.adopt(target)
             self.assertEqual(first.returncode, 0, first.stdout)
-            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.3.0")
+            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.4.0")
 
             architecture = target / ".ai/project/memory/architecture.md"
             architecture.write_text("# 自定义架构\n", encoding="utf-8")
@@ -543,6 +599,24 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
             self.assertEqual(updated_policy["worker_progress_reporting"], "required")
             self.assertEqual(
+                updated_policy["native_worker_dispatch_api"],
+                "collaboration.spawn_agent",
+            )
+            self.assertEqual(
+                updated_policy["independent_thread_worker_fallback"], "forbidden"
+            )
+            self.assertTrue(updated_policy["require_explicit_worker_profile"])
+            self.assertTrue(
+                updated_policy["require_explicit_worker_model_and_reasoning_effort"]
+            )
+            self.assertEqual(
+                updated_policy["worker_fork_turns"], "none_or_positive_integer"
+            )
+            self.assertEqual(
+                updated_policy["model_mismatch_behavior"],
+                "block_unless_user_approved_upgrade",
+            )
+            self.assertEqual(
                 updated_policy["native_dispatch_states"],
                 ["not_attempted", "request_error", "created"],
             )
@@ -571,7 +645,7 @@ class ToolTests(unittest.TestCase):
                 updated_profiles["mechanical"]["model"], "project-custom-model"
             )
 
-    def test_v222_update_to_v230_adds_worker_lifecycle_without_overriding_customization(self) -> None:
+    def test_v230_update_to_v240_adds_model_routing_without_overriding_customization(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
@@ -586,6 +660,13 @@ class ToolTests(unittest.TestCase):
                 "cli_worker_fallback",
                 "require_native_when_user_requests_visibility",
                 "worker_progress_reporting",
+                "native_worker_dispatch_api",
+                "independent_thread_worker_fallback",
+                "require_explicit_worker_profile",
+                "require_explicit_worker_model_and_reasoning_effort",
+                "worker_fork_turns",
+                "dispatch_evidence_fields",
+                "model_mismatch_behavior",
                 "native_dispatch_states",
                 "native_dispatch_max_attempts",
                 "native_tool_route_correction_max_attempts",
@@ -617,6 +698,24 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated_policy["cli_worker_fallback"], "notify_and_confirm")
             self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
             self.assertEqual(updated_policy["worker_progress_reporting"], "required")
+            self.assertEqual(
+                updated_policy["native_worker_dispatch_api"],
+                "collaboration.spawn_agent",
+            )
+            self.assertEqual(
+                updated_policy["independent_thread_worker_fallback"], "forbidden"
+            )
+            self.assertTrue(updated_policy["require_explicit_worker_profile"])
+            self.assertTrue(
+                updated_policy["require_explicit_worker_model_and_reasoning_effort"]
+            )
+            self.assertEqual(
+                updated_policy["worker_fork_turns"], "none_or_positive_integer"
+            )
+            self.assertEqual(
+                updated_policy["model_mismatch_behavior"],
+                "block_unless_user_approved_upgrade",
+            )
             self.assertEqual(
                 updated_policy["native_dispatch_states"],
                 ["not_attempted", "request_error", "created"],
