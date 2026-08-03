@@ -174,4 +174,8 @@ python3 .ai/base/scripts/memory_check.py
 
 启用 `codex-model-routing` 且其 policy 声明 `orchestrator_only: true` 时，根主线程默认是 orchestrator，只能分析、拆分、派发、只读审查、验收和 Git 发布，并且只能维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才能在限定范围内写入、测试和验证，且默认不得再派发。主线程审查不强制独立 reviewer；最终 verifier-release 可由明确授权的同一 worker 承担。
 
-Codex Desktop 和支持原生 multi-agent 的 Host 必须优先创建用户界面可见的原生 worker，并在 commentary 中报告派发、阶段进展、审查和验证状态。临时 Codex CLI worker 虽然可能拥有独立上下文，但不是界面可见的原生 worker；仅当原生能力不可用或实际创建失败时才可 fallback。启动 CLI fallback 前必须说明原因、不可见性和影响，Host 能请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback；原生创建失败即停止并报告 `BLOCKED`。这是一项 Host 行为契约：仓库只能分发规则和配置，不能自行创建 Host 子线程。
+Codex Desktop 和支持原生 multi-agent 的 Host 必须优先创建用户界面可见的原生 worker，并在 commentary 中报告派发、阶段进展、审查和验证状态。每个顶层主任务的原生 worker 累计创建数受独立预算限制，默认 4；最大并行数只限制同时运行数。修复、返工和最终验证优先用 `followup_task` 复用原 worker，没有合适的已完成或空闲 worker 且预算未耗尽时才新建。worker 使用 `created -> running -> completed -> summarized -> released` 生命周期；`released` 是调度器逻辑释放，不删除、不归档 Host UI 历史，也不返还创建预算。顶层任务归档不代表物理删除子智能体；Host 没有相应 API 时必须如实记录。
+
+每个派发状态必须有证据：`not_attempted` 表示未实际发出 `spawn_agent`，文字说明、`functions.exec`、错误工具路由和无返回值均属于该状态；只有实际 `spawn_agent` 返回明确错误才是 `request_error`；只有返回 worker/task 标识或 Host 创建事件才是 `created`。同一派发最多两次真实调用。连续错误路由达到配置的纠正上限后仍保持 `not_attempted` 并停止为 `BLOCKED`，不得谎报接口失败或进入 CLI fallback。临时 Codex CLI worker 仅在原生能力有明确不可用证据，或真实调用最终因能力不可用或服务端错误处于 `request_error` 时才可 fallback。用户明确要求可见过程时禁止 fallback；真实原生请求失败即 `BLOCKED`。
+
+worker 返回主线程的结果必须是有长度上限的结构化摘要，完整日志只写 `.ai/work/`（基座源码布局写 `.ai-work/`）。这是一项 Host 行为契约：仓库只能分发规则和配置，不能自行创建、释放或删除 Host 子线程。

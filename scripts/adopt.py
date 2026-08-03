@@ -37,6 +37,16 @@ VISIBLE_WORKER_POLICY_KEYS = (
     "require_native_when_user_requests_visibility",
     "worker_progress_reporting",
 )
+NATIVE_DISPATCH_POLICY_KEYS = (
+    "native_dispatch_states",
+    "native_dispatch_max_attempts",
+    "native_tool_route_correction_max_attempts",
+    "native_worker_creation_budget_per_task",
+    "worker_reuse_strategy",
+    "worker_lifecycle_states",
+    "worker_summary_max_chars",
+    "worker_log_directory",
+)
 
 
 def load_manifest(source: Path) -> tuple[dict, str]:
@@ -217,21 +227,26 @@ def migrate_v2_config(defaults: dict, config: dict) -> bool:
         default_policy = default_routing.get("policy")
         if isinstance(policy, dict) and isinstance(default_policy, dict):
             if any(key in policy for key in LEGACY_ROUTING_POLICY_KEYS):
-                worker_counts = {
+                preserved_policy = {
                     key: policy[key]
-                    for key in (
-                        "default_implementation_agents",
-                        "max_parallel_implementation_agents",
+                    for key in policy
+                    if key not in LEGACY_ROUTING_POLICY_KEYS
+                    and (
+                        key
+                        in (
+                            "default_implementation_agents",
+                            "max_parallel_implementation_agents",
+                        )
+                        or key not in default_policy
                     )
-                    if key in policy
                 }
                 routing["policy"] = copy.deepcopy(default_policy)
-                routing["policy"].update(worker_counts)
+                routing["policy"].update(copy.deepcopy(preserved_policy))
                 changed = True
-            # 2.2.0 already has orchestrator-only keys. Add only the new
-            # visibility contract so project worker counts remain untouched.
-            elif any(key not in policy for key in VISIBLE_WORKER_POLICY_KEYS):
-                for key in VISIBLE_WORKER_POLICY_KEYS:
+            # Later policy additions only fill missing contracts so project
+            # worker counts and any other customization remain untouched.
+            else:
+                for key in (*VISIBLE_WORKER_POLICY_KEYS, *NATIVE_DISPATCH_POLICY_KEYS):
                     if key not in policy and key in default_policy:
                         policy[key] = copy.deepcopy(default_policy[key])
                         changed = True
@@ -337,7 +352,7 @@ def integrate_existing_agents(target: Path, dry_run: bool) -> str:
             "4. 已启用扩展的 `instructions`。",
             "",
             "优先运行 `python3 .ai/base/scripts/context.py \"当前任务描述\"`。",
-            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布。所有产品、框架、文档与配置写入，测试编写、格式化、构建、测试、验证和失败修复必须派发给工作子线程；主线程不得直接编码、修改文件或执行验证。优先使用 Host 界面可见的原生 multi-agent API；CLI worker 只可在原生创建不可用或失败后使用，并须事先说明不可见原因与影响，能请求确认时先确认。用户要求可见子智能体时禁止 CLI fallback，原生创建失败即 BLOCKED。Host 不支持子线程时必须停止并报告 BLOCKED，不得降级实施。",
+            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布，所有写入和验证必须派发给 worker。默认一个 implementation worker；修复、返工和最终验证优先用 `followup_task` 复用原 worker。每个顶层主任务累计创建预算默认 4，与最大并行数独立；无合理复用对象且预算耗尽时 BLOCKED。worker 生命周期为 `created -> running -> completed -> summarized -> released`；`released` 仅是逻辑释放，不删除或归档 Codex UI 历史。返回主线程的结构化摘要有长度上限，完整日志写 `.ai/work/`。优先实际调用 Host 界面可见的原生 multi-agent API。文字说明、`functions.exec` 或错误工具路由均是 `not_attempted`；连续错误路由达到纠正上限后仍保持 `not_attempted` 并 BLOCKED，不得谎报接口失败或触发 CLI fallback。只有实际 `spawn_agent` 返回错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`；同一原生派发最多两次真实调用。用户要求可见子智能体时禁止 CLI fallback，真实原生请求失败即 BLOCKED。Host 不支持子线程时必须停止，不得降级实施。顶层任务归档与子智能体物理删除不得混同；Host 没有删除/归档子智能体 API 时明确记录该边界。",
             AGENTS_END_MARKER,
         )
     )

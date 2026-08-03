@@ -111,11 +111,15 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 
 默认启用的 `codex-model-routing` 扩展采用 orchestrator-only。根主线程默认是 orchestrator，只负责需求分析、范围和计划、拆分、派发、只读审查、验收和 Git 发布，并且只可维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才获准进行限定写入和验证，且默认不得再派发。
 
-默认启动一个低成本 implementation worker；只有修改集与接口依赖确实独立时才并行，最多两个。主线程负责只读审查，不强制独立 reviewer；最终验证、失败修复、任务收口和归档由 verifier-release worker 完成，也可在父线程任务中明确让同一 worker 继续承担。
+默认启动一个低成本 implementation worker；只有修改集与接口依赖确实独立时才并行，默认最多两个。每个顶层主任务累计最多创建 4 个原生 worker，该创建预算与最大并行数独立，且不会因 worker 完成而返还。修复、返工和最终验证优先通过 `followup_task` 复用原 worker 或其他已完成/空闲 worker；没有合理复用对象且预算用尽时停止并报告 `BLOCKED`。
 
 在 Codex Desktop 或支持原生 multi-agent 的 Host 中，必须优先使用界面可见的原生 worker。用户能在侧边栏或 Host 任务界面看到创建、进度和结果，主线程还必须在 commentary 中报告派发、阶段进展、审查和验证状态。不要把临时 Codex CLI worker 与原生可见 worker 混为一谈：前者虽然是独立上下文，却只在终端后台运行，通常不会显示为独立任务。
 
-只有原生 multi-agent 能力不可用或实际创建失败后，临时 CLI worker 才可作为 fallback。启动前必须明确说明原因、不可见性和影响；Host 能请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback，原生创建失败即报告 `BLOCKED`。Host 无法创建任何子线程时，任务也必须停止，不能降级为主线程实施。基座只分发这种约束和配置，不能自行调用 Codex Host API；是否真正创建子线程应由 Host 事件或子线程结果验证，不能由 Python 单测伪装证明。
+派发状态只能是 `not_attempted`、`request_error` 或 `created`：文字说明、`functions.exec`、错误工具路由或没有 Host 返回值均为 `not_attempted`；只有实际 `spawn_agent` 返回明确错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`。同一派发最多两次真实原生调用。连续未实际发出 `followup_task`/`spawn_agent` 的错误路由达到纠正上限后，仍保持 `not_attempted` 并报告 `BLOCKED`，不能谎报接口失败或触发 CLI fallback。
+
+worker 生命周期为 `created -> running -> completed -> summarized -> released`。其中 `released` 仅解除调度器的活跃占用，不删除或归档 Codex UI 中的任务历史；逻辑释放后的 worker 仍可由 `followup_task` 复用。当前 Host 没有删除/归档原生子智能体 API 时应明确记录边界，不能把 `archive_task.py` 对顶层任务的归档说成子智能体物理删除。worker 只向主线程返回不超过配置上限的结构化摘要，完整日志写入 `.ai/work/workers/`；基座源码仓库对应 `.ai-work/workers/`。
+
+只有原生 multi-agent 能力有明确不可用证据，或两次以内真实调用最终因能力不可用或服务端错误处于 `request_error` 后，临时 CLI worker 才可作为 fallback。启动前必须说明真实失败证据、不可见性和影响；Host 能请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback，真实原生请求失败即报告 `BLOCKED`。Host 无法创建任何子线程时，任务也必须停止，不能降级为主线程实施。基座只分发这种约束和配置，不能自行调用 Codex Host API；是否真正创建子线程应由 Host 事件或子线程结果验证，不能由 Python 单测伪装证明。
 
 策略与模型映射位于 `.ai/project/config.json` 的 `extensions.settings.codex-model-routing`。普通 worker 默认使用 `gpt-5.6-terra + low`；复杂度或风险证据充分时才提高推理强度。
 
@@ -130,7 +134,7 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
    python3 .ai/base/scripts/context.py "实现订单退款幂等"
    ```
 
-3. 主线程派发 implementation worker，完成只读审查后派发 verifier-release worker，或明确让同一 worker 继续执行；由 worker 执行适用验证：
+3. 主线程派发 implementation worker，完成只读审查后优先用 `followup_task` 让同一 worker 承担 verifier-release；由 worker 执行适用验证：
 
    ```bash
    python3 .ai/base/scripts/verify.py --profile quick
@@ -154,7 +158,7 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 python3 /path/to/new-ai-project-base/scripts/adopt.py /path/to/my-project --update
 ```
 
-更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束；2.2.0 更新会补入原生可见 worker 优先、CLI fallback 告知确认与可见请求禁止 fallback 的契约。项目自定义 `default_implementation_agents`、`max_parallel_implementation_agents` 与调度 profile 都会保留；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认，项目自定义模型保持不变。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
+更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束；2.2.0 更新会补入原生可见 worker 契约；未发布的 2.2.2 派发证据修复合并进 2.3.0，后者还补入累计创建预算、复用、生命周期、有界摘要、日志目录和错误路由纠正上限。项目自定义模型 profile、worker 数量、并行上限和已有策略值都会保留，只补缺失键；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
 
 建议先预览：
 

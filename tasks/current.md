@@ -31,7 +31,7 @@
 - implementation worker：仅当父线程任务明确包含 `role=implementation worker` 时，才可在限定范围内写入、测试和针对性验证；默认不得再派发；
 - verifier-release worker：仅当父线程任务明确包含 `role=verifier-release worker` 时，才可执行最终验证、失败修复、记忆收口和任务归档；默认不得再派发。可明确授权同一 worker 继续承担。
 
-启用 orchestrator-only policy 时，主线程完成只读审查，不强制独立 reviewer。Codex Desktop 和支持原生 multi-agent 的 Host 必须优先使用界面可见 worker，并在 commentary 中报告派发、进展、审查和验证；不得把临时 CLI worker 与原生 worker 混同。CLI fallback 仅限原生能力不可用或实际创建失败，启动前须说明原因、不可见性和影响，Host 能请求确认时先确认。用户要求可见过程时禁止 fallback，原生创建失败应记录为 `BLOCKED`；主线程不得降级实施或运行验证。
+启用 orchestrator-only policy 时，主线程完成只读审查，不强制独立 reviewer。每个顶层主任务维护累计创建预算和独立的最大并行数；修复、返工与最终验证优先通过 `followup_task` 复用已完成或空闲 worker。worker 生命周期为 `created -> running -> completed -> summarized -> released`，`released` 仅是调度器逻辑释放，不删除或归档 Codex UI 历史。返回主线程的结构化摘要有长度上限，完整日志写临时工作目录。文字说明、`functions.exec`、错误工具路由或无 Host 返回值均为 `not_attempted`；连续错误路由达到纠正上限后仍保持 `not_attempted` 并 `BLOCKED`，不能谎报接口失败或触发 CLI fallback。只有实际 `spawn_agent` 返回错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`。用户要求可见过程时禁止 fallback；主线程不得降级实施或运行验证。顶层任务归档与子智能体物理删除不得混同。
 
 ## 计划
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0 - 2026-08-03
+
+- 为原生 worker 派发加入 `not_attempted`、`request_error`、`created` 证据状态机；错误工具路由不再被误报为接口失败；
+- 限制同一派发最多两次真实 `spawn_agent` 调用，参数/schema 错误修正后重试，只有能力不可用或服务端错误才可进入 CLI fallback；
+- 新增每个顶层任务默认 4 个 worker 的累计创建预算，并与最大并行数独立配置；
+- 修复、返工和最终验证优先通过 `followup_task` 复用 worker，定义 `created -> running -> completed -> summarized -> released` 逻辑生命周期；
+- worker 向主线程返回有界结构化摘要，完整日志写临时工作目录；连续错误路由达到上限后保持 `not_attempted` 并 `BLOCKED`；
+- 更新安装入口、迁移、文档、Decision 与回归测试，升级时保留项目自定义模型 profile、worker 数量和已有策略值。
+
 ## 2.2.1 - 2026-07-31
 
 - 调度策略升级为 Host 原生、界面可见子智能体优先；Codex Desktop 必须使用 `spawn_agent` 创建可见 worker；

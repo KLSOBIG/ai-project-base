@@ -179,6 +179,20 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(policy["cli_worker_fallback"], "notify_and_confirm")
             self.assertTrue(policy["require_native_when_user_requests_visibility"])
             self.assertEqual(policy["worker_progress_reporting"], "required")
+            self.assertEqual(
+                policy["native_dispatch_states"],
+                ["not_attempted", "request_error", "created"],
+            )
+            self.assertEqual(policy["native_dispatch_max_attempts"], 2)
+            self.assertEqual(policy["native_tool_route_correction_max_attempts"], 2)
+            self.assertEqual(policy["native_worker_creation_budget_per_task"], 4)
+            self.assertEqual(policy["worker_reuse_strategy"], "followup_first")
+            self.assertEqual(
+                policy["worker_lifecycle_states"],
+                ["created", "running", "completed", "summarized", "released"],
+            )
+            self.assertEqual(policy["worker_summary_max_chars"], 4000)
+            self.assertEqual(policy["worker_log_directory"], ".ai/work/workers")
             self.assertNotIn("default_delegate_implementation", policy)
             self.assertNotIn("direct_max_implementation_files", policy)
             self.assertNotIn("mandatory_delegate_implementation_files", policy)
@@ -200,6 +214,17 @@ class ToolTests(unittest.TestCase):
             self.assertIn("原生 multi-agent API", instructions)
             self.assertIn("用户明确要求可见子智能体", instructions)
             self.assertIn("commentary", instructions)
+            self.assertIn("`not_attempted`", instructions)
+            self.assertIn("`request_error`", instructions)
+            self.assertIn("`created`", instructions)
+            self.assertIn("最多尝试两次", instructions)
+            self.assertIn("不得因此触发 CLI fallback", instructions)
+            self.assertIn("`followup_task`", instructions)
+            self.assertIn("每个顶层主任务累计创建", instructions)
+            self.assertIn("`released`", instructions)
+            self.assertIn("不删除、不归档 Codex UI", instructions)
+            self.assertIn("结构化摘要", instructions)
+            self.assertIn("连续错误路由", instructions)
             self.assertNotIn("或等价 " + "API", instructions)
             self.assertNotIn("允许直接实施", instructions)
 
@@ -456,7 +481,7 @@ class ToolTests(unittest.TestCase):
             target = Path(temp) / "project"
             first = self.adopt(target)
             self.assertEqual(first.returncode, 0, first.stdout)
-            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.2.1")
+            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.3.0")
 
             architecture = target / ".ai/project/memory/architecture.md"
             architecture.write_text("# 自定义架构\n", encoding="utf-8")
@@ -475,6 +500,7 @@ class ToolTests(unittest.TestCase):
                 "mandatory_delegate_modules": 2,
                 "default_implementation_agents": 3,
                 "max_parallel_implementation_agents": 4,
+                "project_custom_dispatch_label": "keep-me",
             }
             routing["profiles"]["standard"] = {
                 "model": "gpt-5.6-terra",
@@ -516,10 +542,25 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated_policy["cli_worker_fallback"], "notify_and_confirm")
             self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
             self.assertEqual(updated_policy["worker_progress_reporting"], "required")
+            self.assertEqual(
+                updated_policy["native_dispatch_states"],
+                ["not_attempted", "request_error", "created"],
+            )
+            self.assertEqual(updated_policy["native_dispatch_max_attempts"], 2)
+            self.assertEqual(updated_policy["native_tool_route_correction_max_attempts"], 2)
+            self.assertEqual(updated_policy["native_worker_creation_budget_per_task"], 4)
+            self.assertEqual(updated_policy["worker_reuse_strategy"], "followup_first")
+            self.assertEqual(
+                updated_policy["worker_lifecycle_states"],
+                ["created", "running", "completed", "summarized", "released"],
+            )
+            self.assertEqual(updated_policy["worker_summary_max_chars"], 4000)
+            self.assertEqual(updated_policy["worker_log_directory"], ".ai/work/workers")
             self.assertNotIn("direct_max_implementation_files", updated_policy)
             self.assertNotIn("mandatory_delegate_implementation_files", updated_policy)
             self.assertEqual(updated_policy["default_implementation_agents"], 3)
             self.assertEqual(updated_policy["max_parallel_implementation_agents"], 4)
+            self.assertEqual(updated_policy["project_custom_dispatch_label"], "keep-me")
             updated_profiles = updated["extensions"]["settings"][
                 "codex-model-routing"
             ]["profiles"]
@@ -530,7 +571,7 @@ class ToolTests(unittest.TestCase):
                 updated_profiles["mechanical"]["model"], "project-custom-model"
             )
 
-    def test_v220_update_adds_visible_worker_contract_without_overriding_customization(self) -> None:
+    def test_v222_update_to_v230_adds_worker_lifecycle_without_overriding_customization(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
@@ -545,10 +586,20 @@ class ToolTests(unittest.TestCase):
                 "cli_worker_fallback",
                 "require_native_when_user_requests_visibility",
                 "worker_progress_reporting",
+                "native_dispatch_states",
+                "native_dispatch_max_attempts",
+                "native_tool_route_correction_max_attempts",
+                "native_worker_creation_budget_per_task",
+                "worker_reuse_strategy",
+                "worker_lifecycle_states",
+                "worker_summary_max_chars",
+                "worker_log_directory",
             ):
                 policy.pop(key)
             policy["default_implementation_agents"] = 3
             policy["max_parallel_implementation_agents"] = 4
+            policy["native_worker_creation_budget_per_task"] = 7
+            policy["worker_summary_max_chars"] = 2500
             routing["profiles"]["standard"] = {
                 "model": "project-custom-model",
                 "reasoning_effort": "high",
@@ -566,6 +617,20 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated_policy["cli_worker_fallback"], "notify_and_confirm")
             self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
             self.assertEqual(updated_policy["worker_progress_reporting"], "required")
+            self.assertEqual(
+                updated_policy["native_dispatch_states"],
+                ["not_attempted", "request_error", "created"],
+            )
+            self.assertEqual(updated_policy["native_dispatch_max_attempts"], 2)
+            self.assertEqual(updated_policy["native_tool_route_correction_max_attempts"], 2)
+            self.assertEqual(updated_policy["native_worker_creation_budget_per_task"], 7)
+            self.assertEqual(updated_policy["worker_reuse_strategy"], "followup_first")
+            self.assertEqual(
+                updated_policy["worker_lifecycle_states"],
+                ["created", "running", "completed", "summarized", "released"],
+            )
+            self.assertEqual(updated_policy["worker_summary_max_chars"], 2500)
+            self.assertEqual(updated_policy["worker_log_directory"], ".ai/work/workers")
             self.assertEqual(updated_policy["default_implementation_agents"], 3)
             self.assertEqual(updated_policy["max_parallel_implementation_agents"], 4)
             self.assertEqual(

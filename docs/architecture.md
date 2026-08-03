@@ -49,7 +49,9 @@
 
 `.ai/project/extensions/` 的同名扩展优先于 `.ai/base/extensions/builtin/`，因此项目可以在不修改基座托管文件的前提下替换策略。扩展不能覆盖核心协议、用户指令或环境安全限制。
 
-`codex-model-routing` 通过声明式 orchestrator-only policy 约束 Host Agent 的原生子线程使用：根主线程默认只分析、拆分、派发、只读审查、验收与 Git 发布，并只能维护任务编排元数据；父线程任务明确标记 `role=implementation worker` 或 `role=verifier-release worker` 的 worker 才可在限定范围内写入和验证，且不得递归派发。主线程完成只读审查，不强制独立 reviewer；verifier-release 可由明确授权的同一 worker 承担。Codex Desktop 等具备原生 multi-agent 能力的 Host 优先使用其界面可见 worker，并把派发、进展、审查和验证同步到 commentary；临时 CLI worker 只是原生创建不可用或失败后的、需事先告知影响的 fallback。用户要求可见过程时禁止该 fallback。扩展不提供独立调度进程，也不能自行调用 Host API；Host 不支持子线程时必须阻塞，而不是降级。安装器会更新 `AGENTS.md` 标记范围内的基座入口，使调度要求随基座升级，同时保留标记外的项目规则。真实子线程创建需要 Host E2E 或事件证据，Python 单测只能覆盖分发文本和配置迁移。
+`codex-model-routing` 通过声明式 orchestrator-only policy 约束 Host Agent 的原生子线程使用：根主线程只分析、拆分、派发、只读审查、验收与 Git 发布；明确标记角色的 worker 才可写入和验证。调度由两个独立资源约束控制：每个顶层主任务的累计创建预算限制整个任务成功创建的 worker 总数，最大并行数限制同时运行数。Host 优先用 `followup_task` 复用产生实现的 worker 或其他已完成/空闲 worker，只有无法合理复用且预算允许时才 `spawn_agent`。
+
+worker 调度生命周期为 `created -> running -> completed -> summarized -> released`。有界结构化摘要进入主线程，完整日志进入临时工作目录；`released` 仅解除调度器活跃占用，可重新取得，不删除、不归档 Codex UI 历史，也不返还创建预算。顶层任务归档与子智能体物理删除分属项目任务工具和 Host 能力边界。派发证据状态机仍只有 `not_attempted`、`request_error`、`created`；错误工具路由达到纠正上限时仍保持 `not_attempted` 并 `BLOCKED`，只有真实 `spawn_agent` 错误才可进入失败处理。扩展不提供运行时调度进程，也不能自行调用、释放或删除 Host worker；Python 单测只覆盖分发文本和配置迁移，真实生命周期需要 Host E2E 或事件证据。
 
 ## v2 安装边界
 

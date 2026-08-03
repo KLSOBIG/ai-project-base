@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "version": "2.2.1",
+  "version": "2.3.0",
   "managed": [
     {"source": "VERSION", "package": "VERSION", "target": ".ai/base/VERSION"},
     {"source": "base-manifest.json", "package": "manifest.json", "target": ".ai/base/manifest.json"},

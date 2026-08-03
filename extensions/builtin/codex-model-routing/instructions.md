@@ -22,22 +22,51 @@
 ## 必须执行的时序
 
 1. 主线程只读了解需求、接口、当前任务和最小必要上下文，记录目标、边界、风险与验收标准。
-2. 主线程把所有会产生写入的实施工作派发给一个 worker。默认只启动一个 worker。
+2. 主线程把所有会产生写入的实施工作派发给一个 worker。默认只启动一个 worker；派发前先检查当前顶层主任务的 worker 台账并优先复用。
 3. worker 在限定范围内修改实现、编写测试并运行最相关验证；失败时由 worker 修复并重跑。
-4. 主线程只读审查 worker 的 diff、接口变化、测试输出和风险。发现问题时派发给原 worker 或新的修复 worker，不自行修改。
+4. 主线程只读审查 worker 的 diff、接口变化、测试输出和风险。发现问题或需要返工时，优先通过 `followup_task` 复用原 worker；原 worker 不可用时再选择其他已完成、已摘要或逻辑释放的 worker，不自行修改。
 5. 主线程已经完成只读审查；不要强制独立 reviewer。
-6. 主线程派发 `role=verifier-release worker` 的 worker 执行最终适用验证、处理验证失败、更新任务收口与归档；也可明确授权同一 worker 继续承担。主线程只接收证据并验收。
+6. 主线程优先通过 `followup_task` 复用已有 worker 承担 `role=verifier-release worker`，执行最终适用验证、处理验证失败、更新任务收口与归档；只有职责隔离或上下文污染风险有明确证据时才创建新的 verifier-release worker。主线程只接收有界摘要并验收。
 7. 验收通过后，主线程可执行 Git 提交、推送或其他已获授权的发布操作。
 
-只有两个以上子任务修改集互不重叠、接口依赖清晰且并行确实减少总时长时，才并行派发；并行数不得超过配置的 `max_parallel_implementation_agents`。不要为形式拆出会竞争同一文件或重复读取完整上下文的子线程。
+只有两个以上子任务修改集互不重叠、接口依赖清晰且并行确实减少总时长时，才并行派发；同时运行数不得超过 `max_parallel_implementation_agents`。该并行上限独立于 `native_worker_creation_budget_per_task`：前者限制瞬时并发，后者限制一个顶层主任务从开始到结束累计成功创建的原生 worker 数。不要为形式拆出会竞争同一文件或重复读取完整上下文的子线程。
+
+## 创建预算、复用与生命周期
+
+每个顶层主任务累计创建预算默认为 4，并维护一份 worker 台账，至少记录 worker/task 标识、当前状态、累计创建数、当前任务、摘要位置和完整日志位置。`spawn_agent` 成功返回 `created` 时才消耗一个名额，请求错误和错误路由不消耗创建预算。预算不会因 worker 完成或逻辑释放而返还，也不会被子任务、返工轮次或角色切换重置。
+
+每次准备派发时按以下顺序选择：
+
+1. 修复和返工优先 `followup_task` 给产生该实现的原 worker；
+2. 其他后续工作优先复用已完成、已摘要、逻辑释放或 Host 明确显示为空闲且能力匹配的 worker；
+3. 只有没有合适的可复用 worker、并发槽位允许且累计创建预算尚未用尽时，才调用 `spawn_agent`；
+4. 需要新 worker 却已耗尽预算时保持现状并报告 `BLOCKED`，说明复用不可行的具体原因，不得无理由新建或转入 CLI fallback。
+
+worker 首次创建采用 `created -> running -> completed -> summarized -> released` 生命周期。`completed` 表示工作停止且结果可收集；`summarized` 表示有界结构化摘要已经返回主线程；`released` 只表示调度器解除活跃占用和所有权，可再次通过 `followup_task` 取得并进入新的 `running -> completed -> summarized -> released` 工作周期。`released` 不删除、不归档 Codex UI 中的 worker 或历史，也不返还累计创建预算。当前 Host 没有删除或归档原生子智能体的 API 时，必须把这一能力边界记入任务结果；顶层任务的 `archive_task.py` 归档与子智能体的物理删除是不同操作，不得混同或声称后者已发生。
 
 ## 可见的 Codex Host 派发
 
 在 Codex Desktop 或任何支持原生 multi-agent 的 Host 中，主线程必须实际调用 Host 原生 multi-agent API 创建 worker；Codex Desktop 使用 `spawn_agent`。不得只在文本中计划“应当派发”，也不得把临时 Codex CLI 进程说成与界面可见的原生 worker 相同。派发前选择配置中最低足够的 profile：机械工作使用 `mechanical`，清晰的单模块实施使用 `standard`，跨模块局部设计使用 `complex`，高风险独立审查使用 `critical`。指定模型不可用时，在原生子智能体中选择当前 Host 支持的最低成本 profile。
 
-临时 Codex CLI worker 只在原生 multi-agent 能力不可用，或实际创建原生 worker 失败后，才可作为 fallback。启动前主线程必须在 commentary 中说明原生能力为何不可用或失败、CLI worker 不会显示为独立任务以及用户将无法看到实时进度；Host 支持请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback，原生创建失败即停止并报告 `BLOCKED`。
+### 派发状态机与证据门槛
+
+每个待派发 worker 必须维护以下状态，并在 commentary 记录状态转换和真实返回：
+
+1. `not_attempted`：尚未成功发出原生 `spawn_agent` 工具调用。文字说明、`functions.exec`、其他错误工具调用、工具选择/路由错误或没有 Host 返回值都属于此状态，不是接口失败。必须纠正工具选择后重试原生调用，绝不得因此触发 CLI fallback。
+2. `request_error`：实际 `spawn_agent` 调用已经发出，且 Host 返回明确错误。记录每次调用的真实错误类别和摘要；参数或 schema 错误应修正参数后重试，能力不可用或服务端错误才可进入 fallback 判定。
+3. `created`：实际 `spawn_agent` 返回 worker/task 标识，或 Host 提供可观察的 worker 创建事件。只有这些证据才可声明原生 worker 已创建；随后继续报告可见进展和最终结果。
+
+同一原生派发最多尝试两次。第一次若是参数/schema 错误，修正后再调用一次；第二次仍返回明确错误时，才按错误类别判定能力不可用、服务端失败或 `BLOCKED`。不得把“没有发出工具调用”计入尝试次数或伪造 `request_error`。若 Host 不提供 `spawn_agent`，可将该能力缺失记录为明确的不可用证据。
+
+错误路由纠正次数与真实原生调用次数分别计数。连续发生文字说明、`functions.exec`、错误工具命名或其他未实际发出 `followup_task`/`spawn_agent` 的路由错误时，每次仍保持 `not_attempted`；达到 `native_tool_route_correction_max_attempts` 后必须停止并报告 `BLOCKED`。不得把纠正次数用尽谎报为 Host 接口失败，也不得因此进入 CLI fallback。一次真实发出的 `followup_task` 或 `spawn_agent` 会终止这段连续错误路由计数。
+
+临时 Codex CLI worker 只在原生 multi-agent 能力有明确不可用证据，或两次以内的真实原生调用最终处于 `request_error` 且错误属于能力不可用或服务端错误后，才可作为 fallback。启动前主线程必须在 commentary 中说明真实失败证据、CLI worker 不会显示为独立任务以及用户将无法看到实时进度；Host 支持请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback，`request_error` 后即停止并报告 `BLOCKED`。
 
 主线程必须在 commentary 和 Host 可见事件中报告派发、阶段进展、只读审查和验证状态；不得以结束后的总结冒充已经可见的执行过程。仓库测试只验证分发文本、配置迁移与安装入口，不能替代 Host 端到端派发测试。
+
+## 有界返回与日志
+
+worker 返回主线程的内容不得超过 `worker_summary_max_chars`，并使用固定字段：`status`、`completed`、`files_changed`、`verification`、`risks`、`next_action`、`log_path`。只返回验收需要的结论、命令与通过/失败状态，不粘贴完整 diff、测试逐行输出或探索记录。完整日志写入 `worker_log_directory`：基座源码工作树默认为 `.ai-work/workers/`，v2 下游项目默认为 `.ai/work/workers/`；两者都是临时目录，不进入长期记忆或提交。主线程需要细节时按 `log_path` 定点读取，不要求 worker 重发全部上下文。
 
 ## Worker 派发模板
 
@@ -51,7 +80,7 @@
 执行要求：
 - implementation worker：仅在父线程任务明确写明 `role=implementation worker` 时，完成限定写入、必要测试和最相关验证；失败自行修复并重跑；不得派发子线程。
 - verifier-release worker：仅在父线程任务明确写明 `role=verifier-release worker` 时，运行适用最终验证，修复失败，更新任务收口并归档；不得派发子线程。
-返回格式：完成内容、修改文件、验证结果、已知风险、待确认事项。
+返回格式：不超过配置上限的结构化摘要，包含 status、completed、files_changed、verification、risks、next_action、log_path；完整日志仅写临时工作目录。
 ```
 
 ## 配置契约
@@ -66,6 +95,14 @@
 - `cli_worker_fallback: "notify_and_confirm"`：仅原生能力不可用或创建失败时可使用 CLI worker，并先告知影响、可请求时确认；
 - `require_native_when_user_requests_visibility: true`：用户要求可见过程时禁止 CLI fallback；
 - `worker_progress_reporting: "required"`：主线程在 commentary 中报告派发、进展、审查和验证；
+- `native_dispatch_states: ["not_attempted", "request_error", "created"]`：原生派发的唯一状态与证据门槛；
+- `native_dispatch_max_attempts: 2`：同一原生派发最多两次真实 `spawn_agent` 调用；
+- `native_tool_route_correction_max_attempts: 2`：连续错误路由的纠正上限；达到后仍为 `not_attempted` 并 `BLOCKED`；
+- `native_worker_creation_budget_per_task: 4`：每个顶层主任务累计成功创建的原生 worker 上限，不因释放而返还；
+- `worker_reuse_strategy: "followup_first"`：修复、返工和后续角色优先使用 `followup_task` 复用已有 worker；
+- `worker_lifecycle_states: ["created", "running", "completed", "summarized", "released"]`：worker 的调度生命周期；
+- `worker_summary_max_chars: 4000`：worker 返回主线程的结构化摘要长度上限；
+- `worker_log_directory`：完整 worker 日志所在的临时目录；
 - `default_implementation_agents: 1`：默认一个实施 worker；
 - `max_parallel_implementation_agents: 2`：确实独立时最多两个并行 worker。
 

@@ -24,6 +24,24 @@
           "cli_worker_fallback": "notify_and_confirm",
           "require_native_when_user_requests_visibility": true,
           "worker_progress_reporting": "required",
+          "native_dispatch_states": [
+            "not_attempted",
+            "request_error",
+            "created"
+          ],
+          "native_dispatch_max_attempts": 2,
+          "native_tool_route_correction_max_attempts": 2,
+          "native_worker_creation_budget_per_task": 4,
+          "worker_reuse_strategy": "followup_first",
+          "worker_lifecycle_states": [
+            "created",
+            "running",
+            "completed",
+            "summarized",
+            "released"
+          ],
+          "worker_summary_max_chars": 4000,
+          "worker_log_directory": ".ai-work/workers",
           "default_implementation_agents": 1,
           "max_parallel_implementation_agents": 2
         },
