@@ -3,7 +3,7 @@
 ## 标识
 
 - ID：TASK-XXX
-- 状态：进行中（规格已批准；待实施）
+- 状态：待 verifier/release（实施已完成）
 - 日期：2026-08-03
 - 负责人：AI
 
@@ -40,10 +40,10 @@
 - [x] 确认现有行为和测试；
 - [x] 完成并提交已批准设计规格；
 - [x] 完成实施计划：`docs/superpowers/plans/2026-08-03-worker-progress-zero-token.md`；
-- [ ] 实现最小改动；
-- [ ] 增加或更新测试；
-- [ ] 执行 quick 验证；
-- [ ] 执行适用的 full 验证；
+- [x] 实现最小改动；
+- [x] 增加或更新测试；
+- [x] 执行 quick 验证；
+- [x] 执行适用的 full 验证；
 - [ ] 对照五类记忆完成收口；
 - [ ] 将任务状态设为完成并归档。
 
@@ -51,7 +51,8 @@
 
 | 命令或检查 | 状态 | 证据/说明 |
 |---|---|---|
-| `python3 scripts/verify.py --profile quick` | 未执行 | |
+| `python3 scripts/verify.py --profile quick` | 通过 | 2026-08-03：23 tests 通过。 |
+| `python3 scripts/verify.py --profile full` | 通过 | 2026-08-03：memory check、23 tests、compileall 通过。 |
 
 ## 发现与临时假设
 
@@ -61,4 +62,4 @@
 
 ## 完成摘要
 
-- 已完成规格阶段；实施、验证和归档待后续 worker 完成。
+- implementation worker 已完成；待 verifier/release 审核、收口和归档。Host 运行时 Token/唤醒行为仍需 Host 集成证据，仓库验证不能证明。
