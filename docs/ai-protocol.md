@@ -174,7 +174,7 @@ python3 .ai/base/scripts/memory_check.py
 
 启用 `codex-model-routing` 且其 policy 声明 `orchestrator_only: true` 时，根主线程默认是 orchestrator，只能分析、拆分、派发、只读审查、验收和 Git 发布，并且只能维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才能在限定范围内写入、测试和验证，且默认不得再派发。主线程审查不强制独立 reviewer；最终 verifier-release 可由明确授权的同一 worker 承担。
 
-Codex Desktop 和支持原生 multi-agent 的 Host 必须使用当前父任务的 `collaboration.spawn_agent` 创建原生 worker，并显式传入配置 profile 的模型、推理强度和有限上下文。根主线程采用最小上下文，只处理需求边界、派发、文件统计、验收收据和高风险升级，不默认读取完整项目上下文、diff 或日志。普通任务由低成本 worker 实施并验证，中风险增加独立低成本审查，只有配置中的客观高风险触发项才允许高成本模型定点介入。修复与发布优先复用原 worker；真实 `followup_task` 路由不可用时，可在创建预算内新建同 profile 原生 worker。验证收据绑定 tree 与验证配置，未变化时允许复用；用户授权后由 verifier-release worker 完成 Git 发布。完整模型、预算、生命周期和证据规则见启用的扩展。
+Codex Desktop 和支持原生 multi-agent 的 Host 必须使用当前父任务的 `collaboration.spawn_agent` 创建原生 worker，并显式传入配置 profile 的模型、推理强度和有限上下文。执行中按 Host 生命周期事件（零 root Token）→ 不唤醒 root 的 worker 直转 → 静默的顺序展示进度；能力未知即静默。根主线程不得轮询、转述或生成中间进度，只处理需求边界、派发、文件统计、完成验收收据和高风险升级。普通任务由低成本 worker 实施并验证，中风险增加独立低成本审查，只有配置中的客观高风险触发项才允许高成本模型定点介入。修复与发布优先复用原 worker；真实 `followup_task` 路由不可用时，可在创建预算内新建同 profile 原生 worker。验证收据绑定 tree 与验证配置，未变化时允许复用；用户授权后由 verifier-release worker 完成 Git 发布。完整模型、预算、生命周期和证据规则见启用的扩展。
 
 每个派发状态必须有证据：`not_attempted` 表示未实际发出 `spawn_agent`，文字说明、`functions.exec`、错误工具路由和无返回值均属于该状态；只有实际 `spawn_agent` 返回明确错误才是 `request_error`；只有返回 worker/task 标识或 Host 创建事件才是 `created`。同一派发最多两次真实调用。连续错误路由达到配置的纠正上限后仍保持 `not_attempted` 并停止为 `BLOCKED`，不得谎报接口失败或进入 CLI fallback。临时 Codex CLI worker 仅在原生能力有明确不可用证据，或真实调用最终因能力不可用或服务端错误处于 `request_error` 时才可 fallback。用户明确要求可见过程时禁止 fallback；真实原生请求失败即 `BLOCKED`。
 
