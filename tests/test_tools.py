@@ -138,7 +138,8 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(first.returncode, 0, first.stdout)
             content = agents.read_text(encoding="utf-8")
             self.assertIn("# 业务规则", content)
-            self.assertIn(".ai/base/protocol/ai-protocol.md", content)
+            self.assertIn(".ai/project/config.json", content)
+            self.assertIn("`context.py`、完整协议", content)
             self.assertIn("orchestrator-only", content)
             self.assertEqual(content.count("<!-- >>> AI Project Base >>> -->"), 1)
 
@@ -203,6 +204,19 @@ class ToolTests(unittest.TestCase):
                 policy["model_mismatch_behavior"],
                 "block_unless_user_approved_upgrade",
             )
+            self.assertEqual(policy["orchestrator_context_mode"], "minimal")
+            self.assertEqual(
+                policy["orchestrator_diff_mode"], "stat_receipt_and_risk_hunks"
+            )
+            self.assertEqual(policy["review_strategy"], "risk_tiered")
+            self.assertEqual(
+                policy["verification_reuse"], "same_tree_and_verification_config"
+            )
+            self.assertTrue(policy["authorized_release_worker_git_publish"])
+            self.assertEqual(
+                policy["followup_route_failure_behavior"],
+                "spawn_native_within_budget",
+            )
             self.assertEqual(
                 policy["native_dispatch_states"],
                 ["not_attempted", "request_error", "created"],
@@ -215,7 +229,7 @@ class ToolTests(unittest.TestCase):
                 policy["worker_lifecycle_states"],
                 ["created", "running", "completed", "summarized", "released"],
             )
-            self.assertEqual(policy["worker_summary_max_chars"], 4000)
+            self.assertEqual(policy["worker_summary_max_chars"], 2000)
             self.assertEqual(policy["worker_log_directory"], ".ai/work/workers")
             self.assertNotIn("default_delegate_implementation", policy)
             self.assertNotIn("direct_max_implementation_files", policy)
@@ -234,7 +248,7 @@ class ToolTests(unittest.TestCase):
             self.assertIn("role=implementation worker", instructions)
             self.assertIn("role=verifier-release worker", instructions)
             self.assertIn("worker 默认不得再派发", instructions)
-            self.assertIn("不要强制独立 reviewer", instructions)
+            self.assertIn("中风险任务派发独立低成本 reviewer", instructions)
             self.assertIn("原生 multi-agent API", instructions)
             self.assertIn("用户明确要求可见子智能体", instructions)
             self.assertIn("commentary", instructions)
@@ -254,6 +268,10 @@ class ToolTests(unittest.TestCase):
             self.assertIn("显式传入所选 profile 的 `model` 和 `reasoning_effort`", instructions)
             self.assertIn("`fork_turns` 必须为 `none` 或有限正整数", instructions)
             self.assertIn("实际模型不匹配", instructions)
+            self.assertIn("## 高成本主线程最小化", instructions)
+            self.assertIn("stat_receipt_and_risk_hunks", instructions)
+            self.assertIn("same_tree_and_verification_config", instructions)
+            self.assertIn("spawn_native_within_budget", instructions)
             self.assertNotIn("或等价 " + "API", instructions)
             self.assertNotIn("允许直接实施", instructions)
 
@@ -537,7 +555,11 @@ class ToolTests(unittest.TestCase):
             target = Path(temp) / "project"
             first = self.adopt(target)
             self.assertEqual(first.returncode, 0, first.stdout)
-            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.4.0")
+            self.assertEqual((target / ".ai/base/VERSION").read_text().strip(), "2.5.0")
+            manifest = json.loads(
+                (target / ".ai/base/manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(manifest["version"], "2.5.0")
 
             architecture = target / ".ai/project/memory/architecture.md"
             architecture.write_text("# 自定义架构\n", encoding="utf-8")
@@ -628,7 +650,7 @@ class ToolTests(unittest.TestCase):
                 updated_policy["worker_lifecycle_states"],
                 ["created", "running", "completed", "summarized", "released"],
             )
-            self.assertEqual(updated_policy["worker_summary_max_chars"], 4000)
+            self.assertEqual(updated_policy["worker_summary_max_chars"], 2000)
             self.assertEqual(updated_policy["worker_log_directory"], ".ai/work/workers")
             self.assertNotIn("direct_max_implementation_files", updated_policy)
             self.assertNotIn("mandatory_delegate_implementation_files", updated_policy)
@@ -645,7 +667,7 @@ class ToolTests(unittest.TestCase):
                 updated_profiles["mechanical"]["model"], "project-custom-model"
             )
 
-    def test_v230_update_to_v240_adds_model_routing_without_overriding_customization(self) -> None:
+    def test_v240_update_to_v250_adds_cost_controls_without_overriding_customization(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
             adopted = self.adopt(target)
@@ -667,6 +689,13 @@ class ToolTests(unittest.TestCase):
                 "worker_fork_turns",
                 "dispatch_evidence_fields",
                 "model_mismatch_behavior",
+                "orchestrator_context_mode",
+                "orchestrator_diff_mode",
+                "review_strategy",
+                "verification_reuse",
+                "authorized_release_worker_git_publish",
+                "followup_route_failure_behavior",
+                "high_cost_escalation_triggers",
                 "native_dispatch_states",
                 "native_dispatch_max_attempts",
                 "native_tool_route_correction_max_attempts",
@@ -716,6 +745,21 @@ class ToolTests(unittest.TestCase):
                 updated_policy["model_mismatch_behavior"],
                 "block_unless_user_approved_upgrade",
             )
+            self.assertEqual(updated_policy["orchestrator_context_mode"], "minimal")
+            self.assertEqual(
+                updated_policy["orchestrator_diff_mode"],
+                "stat_receipt_and_risk_hunks",
+            )
+            self.assertEqual(updated_policy["review_strategy"], "risk_tiered")
+            self.assertEqual(
+                updated_policy["verification_reuse"],
+                "same_tree_and_verification_config",
+            )
+            self.assertTrue(updated_policy["authorized_release_worker_git_publish"])
+            self.assertEqual(
+                updated_policy["followup_route_failure_behavior"],
+                "spawn_native_within_budget",
+            )
             self.assertEqual(
                 updated_policy["native_dispatch_states"],
                 ["not_attempted", "request_error", "created"],
@@ -735,6 +779,29 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(
                 updated_routing["profiles"]["standard"]["model"], "project-custom-model"
             )
+
+    def test_v240_default_worker_summary_limit_migrates_to_v250(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+
+            config_path = self.config_path(target)
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            policy = config["extensions"]["settings"]["codex-model-routing"]["policy"]
+            policy["worker_summary_max_chars"] = 4000
+            config_path.write_text(
+                json.dumps(config, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+
+            update = self.adopt(target, "--update")
+            self.assertEqual(update.returncode, 0, update.stdout)
+            updated = json.loads(config_path.read_text(encoding="utf-8"))
+            updated_policy = updated["extensions"]["settings"]["codex-model-routing"][
+                "policy"
+            ]
+            self.assertEqual(updated_policy["worker_summary_max_chars"], 2000)
 
     def test_v1_layout_requires_explicit_migration_and_preserves_content(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

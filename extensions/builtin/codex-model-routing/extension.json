@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "codex-model-routing",
   "name": "Codex 模型成本路由",
-  "version": "2.4.0",
-  "description": "强制主线程只编排与审查；只接受原生 spawn_agent worker，并显式验收低成本模型路由。",
+  "version": "2.5.0",
+  "description": "最小化高成本主线程上下文；使用原生低成本 worker、分级审查和可复用验证收据。",
   "instructions": "instructions.md"
 }

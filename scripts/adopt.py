@@ -45,6 +45,13 @@ NATIVE_DISPATCH_POLICY_KEYS = (
     "worker_fork_turns",
     "dispatch_evidence_fields",
     "model_mismatch_behavior",
+    "orchestrator_context_mode",
+    "orchestrator_diff_mode",
+    "review_strategy",
+    "verification_reuse",
+    "authorized_release_worker_git_publish",
+    "followup_route_failure_behavior",
+    "high_cost_escalation_triggers",
     "native_dispatch_states",
     "native_dispatch_max_attempts",
     "native_tool_route_correction_max_attempts",
@@ -257,6 +264,12 @@ def migrate_v2_config(defaults: dict, config: dict) -> bool:
                     if key not in policy and key in default_policy:
                         policy[key] = copy.deepcopy(default_policy[key])
                         changed = True
+                if (
+                    policy.get("worker_summary_max_chars") == 4000
+                    and default_policy.get("worker_summary_max_chars") == 2000
+                ):
+                    policy["worker_summary_max_chars"] = 2000
+                    changed = True
         profiles = routing.get("profiles")
         default_profiles = default_routing.get("profiles")
         if isinstance(profiles, dict) and isinstance(default_profiles, dict):
@@ -351,15 +364,14 @@ def integrate_existing_agents(target: Path, dry_run: bool) -> str:
     block = "\n".join(
         (
             AGENTS_BEGIN_MARKER,
-            "接入 AI Project Base 后，开始任务前还必须读取：",
+            "接入 AI Project Base 后，根主线程使用最小上下文，只读取：",
             "",
-            "1. `.ai/base/protocol/ai-protocol.md`；",
-            "2. `.ai/project/config.json`；",
-            "3. `.ai/project/tasks/current.md`；",
-            "4. 已启用扩展的 `instructions`。",
+            "1. 本文件中的项目规则；",
+            "2. `.ai/project/config.json` 的调度设置；",
+            "3. `.ai/project/tasks/current.md`。",
             "",
-            "优先运行 `python3 .ai/base/scripts/context.py \"当前任务描述\"`。",
-            "代码任务采用 orchestrator-only：主线程只做分析、范围与计划、拆分、派发、只读审查、验收和 Git 发布，所有写入和验证必须派发给 worker。worker 只能由当前父任务实际调用 `collaboration.spawn_agent` 创建；`create_thread`、独立任务或新会话不是 worker，不计为合规派发，也不得作为 fallback。派发前从启用配置选择 profile，并显式传入 `model`、`reasoning_effort` 和 `fork_turns=\"none\"` 或有限正整数，禁止 `all`/完整继承导致 worker 使用主模型。记录 dispatch API、父任务、worker ID、请求 profile/model/effort；Host 可观测时还记录实际模型和 mismatch 状态，不可观测时只验证请求参数证据。实际模型不匹配或使用主模型时不算合规 `created`，必须 BLOCKED，除非用户明确批准升级。默认一个 implementation worker；修复、返工和最终验证优先用 `followup_task` 复用原 worker。每个顶层主任务累计创建预算默认 4，与最大并行数独立；无合理复用对象且预算耗尽时 BLOCKED。worker 生命周期为 `created -> running -> completed -> summarized -> released`；`released` 仅是逻辑释放，不删除或归档 Codex UI 历史。返回主线程的结构化摘要有长度上限，完整日志写 `.ai/work/`。文字说明、`functions.exec` 或错误工具路由均是 `not_attempted`；连续错误路由达到纠正上限后仍保持 `not_attempted` 并 BLOCKED，不得谎报接口失败或触发 CLI fallback。只有实际 `spawn_agent` 返回错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`；同一原生派发最多两次真实调用。用户要求可见子智能体时禁止 CLI fallback，真实原生请求失败即 BLOCKED。Host 不支持子线程时必须停止，不得降级实施。顶层任务归档与子智能体物理删除不得混同；Host 没有删除/归档子智能体 API 时明确记录该边界。",
+            "`context.py`、完整协议、README、业务记忆、diff 和日志由 worker 按任务需要读取。",
+            "代码任务采用 orchestrator-only：主线程只形成任务信封、派发低成本原生 worker、读取文件统计与不超过配置上限的验收收据、处理高风险升级和最终报告。worker 必须由当前父任务用 `collaboration.spawn_agent` 创建，并显式传入配置 profile 的 `model`、`reasoning_effort` 与有限 `fork_turns`；`create_thread`、独立任务、新会话和 CLI 进程不能冒充 worker。普通任务由 Terra worker 实施并验证，中风险增加独立低成本 reviewer，只有配置中的客观高风险触发项才允许 Sol 定点介入。修复和发布优先复用原 worker；真实 `followup_task` 路由不可用时，可在累计预算内新建同 profile 原生 worker，不得转用 Sol、独立任务或主线程实施。验证收据绑定 tree 与验证配置，未变化时可以复用；用户授权后由 verifier-release worker 完成归档、提交、推送和远端核对。详细规则见已启用的 `codex-model-routing` 扩展。",
             AGENTS_END_MARKER,
         )
     )

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.5.0 - 2026-08-03
+
+- 根主线程改用最小上下文，只处理任务信封、文件统计、验收收据和高风险片段，不再默认读取完整 diff、日志、README 与协议；
+- 普通任务由 Terra worker 实施和验证，中风险增加独立低成本 reviewer，只有客观高风险触发项才升级 Sol；
+- 验证收据绑定 Git tree 与验证配置，未变化时避免重复执行 quick/full；
+- 用户已授权时由 verifier-release worker 完成归档、提交、推送和远端核对，减少主线程机械轮次；
+- `followup_task` 路由不可用时，允许在创建预算内新建同 profile 原生 worker，不再因复用失败阻断整个任务；
+- worker 摘要默认上限由 4000 降至 2000 字符，升级保留非默认自定义值。
+
 ## 2.4.0 - 2026-08-03
 
 - 只接受当前父任务通过 `collaboration.spawn_agent` 创建的原生 worker；`create_thread`、独立任务和新会话不再能冒充 worker 或作为 fallback；

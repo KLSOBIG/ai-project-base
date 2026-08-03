@@ -111,7 +111,9 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 
 默认启用的 `codex-model-routing` 扩展采用 orchestrator-only。根主线程默认是 orchestrator，只负责需求分析、范围和计划、拆分、派发、只读审查、验收和 Git 发布，并且只可维护任务编排元数据；不得改产品、框架、文档、配置或测试实现，也不得运行测试、构建或验证。只有父线程任务明确包含 `role=implementation worker` 或 `role=verifier-release worker` 时，该 worker 才获准进行限定写入和验证，且默认不得再派发。
 
-默认启动一个低成本 implementation worker；只有修改集与接口依赖确实独立时才并行，默认最多两个。每个顶层主任务累计最多创建 4 个原生 worker，该创建预算与最大并行数独立，且不会因 worker 完成而返还。修复、返工和最终验证优先通过 `followup_task` 复用原 worker 或其他已完成/空闲 worker；没有合理复用对象且预算用尽时停止并报告 `BLOCKED`。
+默认启动一个低成本 implementation worker；只有修改集与接口依赖确实独立时才并行，默认最多两个。每个顶层主任务累计最多创建 4 个原生 worker，该创建预算与最大并行数独立，且不会因 worker 完成而返还。修复、返工和最终验证优先通过 `followup_task` 复用原 worker；真实复用路由不可用时可在预算内新建同 profile 原生 worker，不得转用独立任务、CLI 或主模型。
+
+根主线程采用最小上下文：默认只读入口、当前任务、调度设置、文件统计和不超过 2000 字符的验收收据，不读取完整 diff、搜索结果和测试日志。普通任务由 Terra worker 实施并验证，中风险增加独立低成本 reviewer；只有需求歧义、公共接口/架构、安全支付生产数据、并发事务一致性、reviewer 冲突或关键行为缺少测试证据时才允许 Sol 定点介入。验证收据绑定 Git tree 与验证配置，未变化时不重复运行；用户授权后由 verifier-release worker 完成提交和推送。
 
 在 Codex Desktop 或支持原生 multi-agent 的 Host 中，worker 只能由当前父任务实际调用 `collaboration.spawn_agent` 创建。`create_thread`、独立任务或新会话是用户拥有的并列任务，不是 worker，不计为合规派发且不得作为 fallback。用户能在侧边栏或 Host 任务界面看到原生 worker 的创建、进度和结果，主线程还必须在 commentary 中报告派发、阶段进展、审查和验证状态。不要把临时 Codex CLI worker 与原生可见 worker 混为一谈：前者虽然是独立上下文，却只在终端后台运行，通常不会显示为独立任务。
 
@@ -160,7 +162,7 @@ worker 生命周期为 `created -> running -> completed -> summarized -> release
 python3 /path/to/new-ai-project-base/scripts/adopt.py /path/to/my-project --update
 ```
 
-更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。旧版 2.1 的 direct 和阈值键会移除并迁移为固定 orchestrator-only 约束；2.2.0 更新会补入原生可见 worker 契约；2.3.0 补入累计创建预算、复用、生命周期、有界摘要、日志目录和错误路由纠正上限；2.4.0 补入唯一原生 `spawn_agent` 派发、显式 profile/model/effort、有限上下文继承和模型验收契约。项目自定义模型 profile、worker 数量、并行上限、未知 policy 和已有策略值都会保留，只补缺失键；调度 profile 只有仍与旧版默认值完全一致时才迁移到新的低成本默认。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
+更新会覆盖 `.ai/base/`，并向 `.ai/project/config.json` 补充缺失配置。2.3.0 加入预算与复用，2.4.0 加入显式低成本原生派发，2.5.0 加入主线程最小上下文、分级审查、验证收据复用和 release worker 发布。项目自定义模型 profile、worker 数量、并行上限、未知 policy 和非默认策略值都会保留；旧默认摘要上限会迁移到新的 2000 字符。更新不会覆盖项目记忆、任务、反馈、本地扩展或业务文件。
 
 建议先预览：
 

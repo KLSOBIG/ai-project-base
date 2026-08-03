@@ -40,6 +40,20 @@
             "model_mismatch_status"
           ],
           "model_mismatch_behavior": "block_unless_user_approved_upgrade",
+          "orchestrator_context_mode": "minimal",
+          "orchestrator_diff_mode": "stat_receipt_and_risk_hunks",
+          "review_strategy": "risk_tiered",
+          "verification_reuse": "same_tree_and_verification_config",
+          "authorized_release_worker_git_publish": true,
+          "followup_route_failure_behavior": "spawn_native_within_budget",
+          "high_cost_escalation_triggers": [
+            "ambiguous_requirements",
+            "public_api_or_architecture_change",
+            "auth_security_payment_or_production_data",
+            "concurrency_transaction_or_consistency",
+            "reviewer_conflict",
+            "critical_behavior_without_test_evidence"
+          ],
           "native_dispatch_states": [
             "not_attempted",
             "request_error",
@@ -56,7 +70,7 @@
             "summarized",
             "released"
           ],
-          "worker_summary_max_chars": 4000,
+          "worker_summary_max_chars": 2000,
           "worker_log_directory": ".ai-work/workers",
           "default_implementation_agents": 1,
           "max_parallel_implementation_agents": 2
