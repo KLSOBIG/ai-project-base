@@ -179,7 +179,15 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(policy["native_worker_strategy"], "prefer")
             self.assertEqual(policy["cli_worker_fallback"], "notify_and_confirm")
             self.assertTrue(policy["require_native_when_user_requests_visibility"])
-            self.assertEqual(policy["worker_progress_reporting"], "required")
+            self.assertEqual(
+                policy["worker_progress_reporting"],
+                "host_lifecycle_zero_token_preferred",
+            )
+            self.assertEqual(
+                policy["worker_progress_fallback_order"],
+                ["host_lifecycle", "worker_direct", "silent"],
+            )
+            self.assertEqual(policy["worker_progress_root_wakeup"], "completion_only")
             self.assertEqual(
                 policy["native_worker_dispatch_api"], "collaboration.spawn_agent"
             )
@@ -619,7 +627,17 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated_policy["native_worker_strategy"], "prefer")
             self.assertEqual(updated_policy["cli_worker_fallback"], "notify_and_confirm")
             self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
-            self.assertEqual(updated_policy["worker_progress_reporting"], "required")
+            self.assertEqual(
+                updated_policy["worker_progress_reporting"],
+                "host_lifecycle_zero_token_preferred",
+            )
+            self.assertEqual(
+                updated_policy["worker_progress_fallback_order"],
+                ["host_lifecycle", "worker_direct", "silent"],
+            )
+            self.assertEqual(
+                updated_policy["worker_progress_root_wakeup"], "completion_only"
+            )
             self.assertEqual(
                 updated_policy["native_worker_dispatch_api"],
                 "collaboration.spawn_agent",
@@ -682,6 +700,8 @@ class ToolTests(unittest.TestCase):
                 "cli_worker_fallback",
                 "require_native_when_user_requests_visibility",
                 "worker_progress_reporting",
+                "worker_progress_fallback_order",
+                "worker_progress_root_wakeup",
                 "native_worker_dispatch_api",
                 "independent_thread_worker_fallback",
                 "require_explicit_worker_profile",
@@ -705,7 +725,7 @@ class ToolTests(unittest.TestCase):
                 "worker_summary_max_chars",
                 "worker_log_directory",
             ):
-                policy.pop(key)
+                policy.pop(key, None)
             policy["default_implementation_agents"] = 3
             policy["max_parallel_implementation_agents"] = 4
             policy["native_worker_creation_budget_per_task"] = 7
@@ -726,7 +746,17 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(updated_policy["native_worker_strategy"], "prefer")
             self.assertEqual(updated_policy["cli_worker_fallback"], "notify_and_confirm")
             self.assertTrue(updated_policy["require_native_when_user_requests_visibility"])
-            self.assertEqual(updated_policy["worker_progress_reporting"], "required")
+            self.assertEqual(
+                updated_policy["worker_progress_reporting"],
+                "host_lifecycle_zero_token_preferred",
+            )
+            self.assertEqual(
+                updated_policy["worker_progress_fallback_order"],
+                ["host_lifecycle", "worker_direct", "silent"],
+            )
+            self.assertEqual(
+                updated_policy["worker_progress_root_wakeup"], "completion_only"
+            )
             self.assertEqual(
                 updated_policy["native_worker_dispatch_api"],
                 "collaboration.spawn_agent",
