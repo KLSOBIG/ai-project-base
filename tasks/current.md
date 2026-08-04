@@ -3,7 +3,7 @@
 ## 标识
 
 - ID：TASK-2026-08-04-rollback-worker-progress
-- 状态：进行中
+- 状态：待 verifier 收口
 - 日期：2026-08-04
 - 负责人：AI
 
@@ -40,7 +40,7 @@
 - [x] 阅读相关上下文；
 - [x] 确认功能提交边界和测试；
 - [x] 生成最小反向改动；
-- [ ] 执行 quick 验证；
+- [x] 执行 quick 验证；
 - [ ] 执行适用的 full 验证；
 - [ ] 对照五类记忆完成收口；
 - [ ] 将任务状态设为完成并归档。
@@ -49,7 +49,7 @@
 
 | 命令或检查 | 状态 | 证据/说明 |
 |---|---|---|
-| `python3 scripts/verify.py --profile quick` | 待执行 | 由本轮 implementation worker 执行。 |
+| `python3 scripts/verify.py --profile quick` | 通过 | memory check 通过；23 个单元测试通过。 |
 
 ## 发现与临时假设
 
@@ -59,4 +59,4 @@
 
 ## 完成摘要
 
-- 待 verifier 完成验证、记忆收口和归档。
+- implementation rollback 与 quick 已完成；verifier 负责最终收口与归档。
