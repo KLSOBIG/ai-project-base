@@ -72,7 +72,7 @@ worker 首次创建采用 `created -> running -> completed -> summarized -> rele
 
 临时 Codex CLI worker 只在原生 multi-agent 能力有明确不可用证据，或两次以内的真实原生调用最终处于 `request_error` 且错误属于能力不可用或服务端错误后，才可作为 fallback。启动前主线程必须在 commentary 中说明真实失败证据、CLI worker 不会显示为独立任务以及用户将无法看到实时进度；Host 支持请求确认时必须先确认。用户明确要求可见子智能体、可感知进度或界面可见过程时，禁止 CLI fallback，`request_error` 后即停止并报告 `BLOCKED`。
 
-进度通道按 `worker_progress_fallback_order` 固定选择：`host_lifecycle`（Host 生命周期事件，零 root Token）→ `worker_direct`（仅 Host 能直接转发且不会唤醒 root）→ `silent`。Host 能力未知或直转需要 root 参与时必须选择 `silent`。root 不得轮询、转述或生成中间进度；只在 worker 完成收据到达后恢复，执行既有审核和最终报告。仓库测试只验证分发文本、配置迁移与安装入口，不能替代 Host 端到端派发、Token 计量或唤醒行为证明。
+主线程必须在 commentary 和 Host 可见事件中报告派发、阶段进展、只读审查和验证状态；不得以结束后的总结冒充已经可见的执行过程。仓库测试只验证分发文本、配置迁移与安装入口，不能替代 Host 端到端派发测试。
 
 ## 有界返回与日志
 
@@ -106,9 +106,7 @@ worker 返回主线程的内容不得超过 `worker_summary_max_chars`，并使�
 - `native_worker_strategy: "prefer"`：优先使用 Host 界面可见的原生 multi-agent worker；
 - `cli_worker_fallback: "notify_and_confirm"`：仅原生能力不可用或创建失败时可使用 CLI worker，并先告知影响、可请求时确认；
 - `require_native_when_user_requests_visibility: true`：用户要求可见过程时禁止 CLI fallback；
-- `worker_progress_reporting: "host_lifecycle_zero_token_preferred"`：优先 Host 生命周期事件，不生成 root 中间文本；
-- `worker_progress_fallback_order: ["host_lifecycle", "worker_direct", "silent"]`：仅在不唤醒 root 时允许 worker 直转，否则静默；
-- `worker_progress_root_wakeup: "completion_only"`：root 仅在完成收据到达后恢复；
+- `worker_progress_reporting: "required"`：主线程在 commentary 中报告派发、进展、审查和验证；
 - `native_worker_dispatch_api: "collaboration.spawn_agent"`：当前父任务创建 worker 的唯一合规 API；
 - `independent_thread_worker_fallback: "forbidden"`：`create_thread`、独立任务和新会话不是 worker，不能作为 fallback；
 - `require_explicit_worker_profile: true`：每次派发先选择启用配置中的 profile；

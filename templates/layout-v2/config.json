@@ -23,13 +23,7 @@
           "native_worker_strategy": "prefer",
           "cli_worker_fallback": "notify_and_confirm",
           "require_native_when_user_requests_visibility": true,
-          "worker_progress_reporting": "host_lifecycle_zero_token_preferred",
-          "worker_progress_fallback_order": [
-            "host_lifecycle",
-            "worker_direct",
-            "silent"
-          ],
-          "worker_progress_root_wakeup": "completion_only",
+          "worker_progress_reporting": "required",
           "native_worker_dispatch_api": "collaboration.spawn_agent",
           "independent_thread_worker_fallback": "forbidden",
           "require_explicit_worker_profile": true,

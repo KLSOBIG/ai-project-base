@@ -51,7 +51,7 @@
 
 `codex-model-routing` 通过声明式 orchestrator-only policy 约束 Host Agent 的原生子线程使用：根主线程只分析、拆分、派发、只读审查、验收与 Git 发布；明确标记角色的 worker 才可写入和验证。调度由两个独立资源约束控制：每个顶层主任务的累计创建预算限制整个任务成功创建的 worker 总数，最大并行数限制同时运行数。Host 优先用 `followup_task` 复用产生实现的 worker 或其他已完成/空闲 worker，只有无法合理复用且预算允许时才 `spawn_agent`。
 
-worker 只能由当前父任务的 `collaboration.spawn_agent` 创建，并显式使用配置中的低成本 profile。执行中优先 Host 生命周期事件（零 root Token），其次是不唤醒 root 的 worker 直转，能力未知或其他情形静默；root 只在完成收据到达后恢复，且不得轮询或转述进度。完整项目上下文、diff、搜索与验证日志由 worker 处理，主线程只消费文件统计、绑定 tree 的有界验收收据和风险片段。普通任务复用实施 worker 验证，中风险使用独立低成本 reviewer，高风险才升级。`followup_task` 路由不可用时可在累计预算内新建同 profile 原生 worker，不能转用独立任务、CLI 或主线程实施。worker 生命周期、逻辑释放和证据状态保持不变；仓库只分发契约，真实 Host 行为仍需工具事件证明。
+worker 只能由当前父任务的 `collaboration.spawn_agent` 创建，并显式使用配置中的低成本 profile。根主线程处于最小上下文数据面之外：完整项目上下文、diff、搜索与验证日志由 worker 处理，主线程只消费文件统计、绑定 tree 的有界验收收据和风险片段。普通任务复用实施 worker 验证，中风险使用独立低成本 reviewer，高风险才升级。`followup_task` 路由不可用时可在累计预算内新建同 profile 原生 worker，不能转用独立任务、CLI 或主线程实施。worker 生命周期、逻辑释放和证据状态保持不变；仓库只分发契约，真实 Host 行为仍需工具事件证明。
 
 ## v2 安装边界
 

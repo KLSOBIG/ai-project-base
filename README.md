@@ -115,7 +115,7 @@ python3 /path/to/ai-project-base/scripts/adopt.py /path/to/my-project --with-ci
 
 根主线程采用最小上下文：默认只读入口、当前任务、调度设置、文件统计和不超过 2000 字符的验收收据，不读取完整 diff、搜索结果和测试日志。普通任务由 Terra worker 实施并验证，中风险增加独立低成本 reviewer；只有需求歧义、公共接口/架构、安全支付生产数据、并发事务一致性、reviewer 冲突或关键行为缺少测试证据时才允许 Sol 定点介入。验证收据绑定 Git tree 与验证配置，未变化时不重复运行；用户授权后由 verifier-release worker 完成提交和推送。
 
-在 Codex Desktop 或支持原生 multi-agent 的 Host 中，worker 只能由当前父任务实际调用 `collaboration.spawn_agent` 创建。`create_thread`、独立任务或新会话是用户拥有的并列任务，不是 worker，不计为合规派发且不得作为 fallback。进度固定优先级为 Host 生命周期事件（零 root Token）→ 不唤醒 root 的 worker 直转 → 静默；root 不得轮询、转述或生成中间 commentary，只在完成收据到达后审核和最终报告。不要把临时 Codex CLI worker 与原生可见 worker 混为一谈：前者虽然是独立上下文，却只在终端后台运行，通常不会显示为独立任务。
+在 Codex Desktop 或支持原生 multi-agent 的 Host 中，worker 只能由当前父任务实际调用 `collaboration.spawn_agent` 创建。`create_thread`、独立任务或新会话是用户拥有的并列任务，不是 worker，不计为合规派发且不得作为 fallback。用户能在侧边栏或 Host 任务界面看到原生 worker 的创建、进度和结果，主线程还必须在 commentary 中报告派发、阶段进展、审查和验证状态。不要把临时 Codex CLI worker 与原生可见 worker 混为一谈：前者虽然是独立上下文，却只在终端后台运行，通常不会显示为独立任务。
 
 派发前从启用配置选择 profile，并显式指定 `model`、`reasoning_effort` 和 `fork_turns="none"` 或有限正整数。禁止省略模型参数或使用 `all`/完整继承路径，使 worker 沿用主模型。台账至少记录派发 API、父任务、worker ID、请求 profile/model/effort；Host 可观测时还记录实际模型和 mismatch 状态，不可观测时只验证真实请求参数，不能伪造实际模型。实际模型不匹配或使用主模型时不算合规创建，必须 `BLOCKED`，除非用户明确批准升级。
 

@@ -12,7 +12,7 @@ python3 scripts/context.py "当前任务描述"
 
 该命令由 worker 执行，会自动将已启用扩展列为必读上下文。扩展只补充特定场景规则，不得覆盖用户指令、安全边界或本文件与 `docs/ai-protocol.md` 的核心协议。
 
-代码任务采用 orchestrator-only。根主线程只负责需求边界、低成本原生派发、基于验收收据的风险判断和最终报告；不实现、不运行验证，也不默认读取完整 diff。worker 必须由当前父任务用 `collaboration.spawn_agent` 创建，并显式传入配置 profile 的 `model`、`reasoning_effort` 与有限 `fork_turns`；`create_thread`、独立任务、新会话和 CLI 进程都不能冒充 worker。执行中优先由 Host 直接显示生命周期（零 root Token）；只有 Host 能直接转发且不唤醒 root 时才转发 worker 短消息，否则静默。根主线程不得轮询、转述或生成中间进度，只在完成收据到达后审核和最终报告。修复、验证和发布优先复用原 worker；真实 `followup_task` 路由不可用时，可在累计预算内新建同模型原生 worker，不得因此转用 Sol 或独立会话。普通任务由 Terra worker 实施并验证，中风险增加独立低成本 reviewer，高风险触发项才允许 Sol 定点审查。worker 返回不超过配置上限的结构化收据，完整上下文、diff 和日志写 `.ai-work/`。详细生命周期、证据状态、模型验收和 fallback 规则见 `codex-model-routing` 扩展。
+代码任务采用 orchestrator-only。根主线程只负责需求边界、低成本原生派发、基于验收收据的风险判断和最终报告；不实现、不运行验证，也不默认读取完整 diff。worker 必须由当前父任务用 `collaboration.spawn_agent` 创建，并显式传入配置 profile 的 `model`、`reasoning_effort` 与有限 `fork_turns`；`create_thread`、独立任务、新会话和 CLI 进程都不能冒充 worker。修复、验证和发布优先复用原 worker；真实 `followup_task` 路由不可用时，可在累计预算内新建同模型原生 worker，不得因此转用 Sol 或独立会话。普通任务由 Terra worker 实施并验证，中风险增加独立低成本 reviewer，高风险触发项才允许 Sol 定点审查。worker 返回不超过配置上限的结构化收据，完整上下文、diff 和日志写 `.ai-work/`。详细生命周期、证据状态、模型验收和 fallback 规则见 `codex-model-routing` 扩展。
 
 ## 项目级规则
 
