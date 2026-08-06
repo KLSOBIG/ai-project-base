@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import copy
 import json
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -982,7 +981,11 @@ class GateTests(unittest.TestCase):
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
-            shutil.rmtree(target / ".ai/project/agent-loop")
+            agent_loop = target / ".ai/project/agent-loop"
+            edited_template = agent_loop / "root-envelope.md"
+            edited_template.write_text("# 用户定制循环入口\n", encoding="utf-8")
+            edited_bytes = edited_template.read_bytes()
+            (agent_loop / "receipt.json").unlink()
             config_path = self.config_path(target)
             config = json.loads(config_path.read_text(encoding="utf-8"))
             config["verification"]["quick"] = ["echo custom"]
@@ -997,11 +1000,11 @@ class GateTests(unittest.TestCase):
             dry_run = self.adopt(target, "--update", "--dry-run")
             self.assertEqual(dry_run.returncode, 0, dry_run.stdout)
             self.assertEqual(config_path.read_bytes(), before)
-            self.assertFalse((target / ".ai/project/agent-loop").exists())
+            self.assertEqual(edited_template.read_bytes(), edited_bytes)
+            self.assertFalse((agent_loop / "receipt.json").exists())
 
             update = self.adopt(target, "--update")
             self.assertEqual(update.returncode, 0, update.stdout)
-            agent_loop = target / ".ai/project/agent-loop"
             self.assertEqual(
                 sorted(path.name for path in agent_loop.iterdir()),
                 [
@@ -1012,6 +1015,7 @@ class GateTests(unittest.TestCase):
                     "root-envelope.md",
                 ],
             )
+            self.assertEqual(edited_template.read_bytes(), edited_bytes)
             updated = json.loads(config_path.read_text(encoding="utf-8"))
             self.assertIn("echo custom", updated["verification"]["quick"])
             self.assertIn(
