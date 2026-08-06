@@ -11,7 +11,15 @@ COMMON_FIELDS = (
     "status",
 )
 KIND_FIELDS = {
-    "brief": ("goal", "scope", "tests", "budget"),
+    "brief": (
+        "goal",
+        "scope",
+        "tests",
+        "budget",
+        "context_files",
+        "context_byte_limit",
+        "context_overage_approval",
+    ),
     "review_package": ("brief_trace", "stat", "risk_hunks", "verification"),
     "receipt": (
         "status",
@@ -57,6 +65,19 @@ def validate_artifact(kind: str, value: dict) -> list[str]:
 
     errors = missing_fields(value, COMMON_FIELDS)
     errors.extend(missing_fields(value, KIND_FIELDS[kind]))
+    if kind == "brief":
+        files = value.get("context_files")
+        if files is not None and not isinstance(files, list):
+            errors.append("字段 context_files 必须是列表。")
+        limit = value.get("context_byte_limit")
+        if limit is not None and (not isinstance(limit, int) or limit < 0):
+            errors.append("字段 context_byte_limit 必须是非负整数。")
+        approval = value.get("context_overage_approval")
+        if approval is not None and (
+            not isinstance(approval, str)
+            or (approval and not any("\u4e00" <= char <= "\u9fff" for char in approval))
+        ):
+            errors.append("字段 context_overage_approval 必须为空或包含中文内容。")
     if kind != "receipt":
         return errors
 

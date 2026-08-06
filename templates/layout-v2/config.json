@@ -141,6 +141,7 @@
     ],
     "max_file_bytes": 262144,
     "top_k": 12,
+    "coordinator_context_byte_limit": 14665,
     "include_archived_tasks_by_default": false
   },
   "verification": {
