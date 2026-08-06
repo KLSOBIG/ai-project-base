@@ -15,6 +15,7 @@
     {"source": "scripts/memory_check.py", "package": "scripts/memory_check.py", "target": ".ai/base/scripts/memory_check.py"},
     {"source": "scripts/archive_task.py", "package": "scripts/archive_task.py", "target": ".ai/base/scripts/archive_task.py"},
     {"source": "scripts/adopt.py", "package": "scripts/adopt.py", "target": ".ai/base/scripts/adopt.py"},
+    {"source": "scripts/agent_loop.py", "package": "scripts/agent_loop.py", "target": ".ai/base/scripts/agent_loop.py"},
     {"source": "templates/layout-v2/AGENTS.md", "package": "templates/AGENTS.md", "target": ".ai/base/templates/AGENTS.md"},
     {"source": "templates/project/README.md", "package": "templates/README.md", "target": ".ai/base/templates/README.md"},
     {"source": "templates/layout-v2/config.json", "package": "templates/project/config.json", "target": ".ai/base/templates/project/config.json"},

@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import json
+
+
+COMMON_FIELDS = (
+    "task_id",
+    "created_by",
+    "created_at_utc",
+    "input_summary_version",
+    "status",
+)
+KIND_FIELDS = {
+    "brief": ("goal", "scope", "tests", "budget"),
+    "review_package": ("brief_trace", "stat", "risk_hunks", "verification"),
+    "receipt": (
+        "status",
+        "tree_or_commit",
+        "completed",
+        "files_changed",
+        "behavior_changes",
+        "risk_hunks",
+        "verification",
+        "risks",
+        "next_action",
+        "log_path",
+        "verification_config_digest",
+        "dispatch",
+        "message_zh",
+    ),
+}
+DISPATCH_FIELDS = (
+    "dispatch_api",
+    "parent_task",
+    "worker_id",
+    "requested_profile",
+    "requested_model",
+    "requested_reasoning_effort",
+    "actual_model",
+    "model_mismatch_status",
+    "state",
+    "attempts",
+)
+
+
+def missing_fields(value: dict, fields: tuple[str, ...], prefix: str = "") -> list[str]:
+    return [f"缺少字段：{prefix}{field}" for field in fields if field not in value]
+
+
+def validate_artifact(kind: str, value: dict) -> list[str]:
+    """Return Chinese validation errors for one task-loop artifact."""
+    if kind not in KIND_FIELDS:
+        return [f"不支持的工件类型：{kind}"]
+    if not isinstance(value, dict):
+        return ["工件必须是 JSON 对象。"]
+
+    errors = missing_fields(value, COMMON_FIELDS)
+    errors.extend(missing_fields(value, KIND_FIELDS[kind]))
+    if kind != "receipt":
+        return errors
+
+    dispatch = value.get("dispatch")
+    if isinstance(dispatch, dict):
+        errors.extend(missing_fields(dispatch, DISPATCH_FIELDS, "dispatch."))
+    elif "dispatch" in value:
+        errors.append("字段 dispatch 必须是对象。")
+
+    message = value.get("message_zh")
+    if "message_zh" in value and (
+        not isinstance(message, str) or not any("\u4e00" <= char <= "\u9fff" for char in message)
+    ):
+        errors.append("字段 message_zh 必须包含中文内容。")
+    return errors
+
+
+def receipt_reusable(
+    receipt: dict, tree_or_commit: str, verification_config_digest: str
+) -> bool:
+    return (
+        receipt.get("tree_or_commit") == tree_or_commit
+        and receipt.get("verification_config_digest") == verification_config_digest
+    )
+
+
+def render_receipt(value: dict, limit: int = 2000) -> str:
+    try:
+        rendered = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True)
+    except (TypeError, ValueError) as exc:
+        return f"错误：无法渲染收据（{exc}）。"
+    if len(rendered) > limit:
+        return f"错误：收据渲染结果超过 {limit} 字符限制。"
+    return rendered

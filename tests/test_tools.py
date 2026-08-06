@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import json
 import subprocess
 import sys
@@ -10,6 +11,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from agent_loop import receipt_reusable, render_receipt, validate_artifact
 
 
 class ToolTests(unittest.TestCase):
@@ -129,6 +133,56 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(
                 (with_ci / ".github/workflows/ai-project-base.yml").is_file()
             )
+
+    def test_agent_loop_rejects_missing_receipt_model_fields_and_stale_tree(self) -> None:
+        receipt = {
+            "task_id": "TASK-1",
+            "created_by": "implementation worker",
+            "created_at_utc": "2026-08-06T00:00:00Z",
+            "input_summary_version": "1",
+            "status": "completed",
+            "tree_or_commit": "abc123",
+            "completed": True,
+            "files_changed": ["scripts/agent_loop.py"],
+            "behavior_changes": ["验证循环工件"],
+            "risk_hunks": [],
+            "verification": [{"command": "python3 test_tools.py -v", "status": "passed"}],
+            "risks": [],
+            "next_action": "交付",
+            "log_path": ".ai-work/workers/task-1.log",
+            "verification_config_digest": "digest-1",
+            "message_zh": "验证通过。",
+            "dispatch": {
+                "dispatch_api": "collaboration.spawn_agent",
+                "parent_task": "/root",
+                "worker_id": "/root/worker",
+                "requested_profile": "standard",
+                "requested_model": "gpt-5.6-terra",
+                "requested_reasoning_effort": "low",
+                "actual_model": "不可观测",
+                "model_mismatch_status": "不可观测",
+                "state": "created",
+                "attempts": 1,
+            },
+        }
+        for field in ("requested_model", "actual_model"):
+            missing = copy.deepcopy(receipt)
+            del missing["dispatch"][field]
+            errors = validate_artifact("receipt", missing)
+            self.assertTrue(any(field in error and "缺少" in error for error in errors))
+
+        missing_message = copy.deepcopy(receipt)
+        del missing_message["message_zh"]
+        errors = validate_artifact("receipt", missing_message)
+        self.assertTrue(any("message_zh" in error and "缺少" in error for error in errors))
+
+        self.assertTrue(receipt_reusable(receipt, "abc123", "digest-1"))
+        self.assertFalse(receipt_reusable(receipt, "def456", "digest-1"))
+        self.assertFalse(receipt_reusable(receipt, "abc123", "digest-2"))
+
+        rendered = render_receipt({**receipt, "message_zh": "长" * 2001})
+        self.assertIn("错误", rendered)
+        self.assertLess(len(rendered), 2000)
 
     def test_fresh_project_quick_and_full_pass_without_unit_tests(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
