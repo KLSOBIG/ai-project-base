@@ -1,5 +1,15 @@
 # AI Project Base
 
+## 任务循环基准与 Host E2E
+
+本地基准脚本仅记录上下文字节/字符数、命令墙钟时间和 Host 证据状态：
+
+```bash
+python3 scripts/benchmark_agent_loop.py --sample-dir /path/to/project --brief brief.json --output metrics.json
+```
+
+Host 派发证据请按 [agent-loop-host-e2e.md](examples/agent-loop-host-e2e.md) 人工或 Host 自动检查；该基座不声称 Token、价格或性能改善。
+
 一个轻量、可复制、与具体模型无关的 AI 项目维护基座。
 
 它把 AI 协议、工具、项目记忆和临时产物集中到业务项目的 `.ai/` 目录，让业务根目录保持清晰。它不是业务运行时依赖，也不是 Agent 编排平台。

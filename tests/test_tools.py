@@ -657,6 +657,74 @@ class GateTests(unittest.TestCase):
             self.assertFalse((target / denied_bundle).exists())
             self.assertNotIn(".ai/project/config.json", over_budget.stdout)
 
+    def test_agent_loop_benchmark_reports_local_metrics_without_token_claim(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            brief_path = self.write(
+                target,
+                "benchmark-brief.json",
+                json.dumps(
+                    {
+                        "task_id": "TASK-8",
+                        "created_by": "benchmark",
+                        "created_at_utc": "2026-08-06T00:00:00Z",
+                        "input_summary_version": "1",
+                        "status": "ready",
+                        "goal": "记录本地基准",
+                        "scope": ["benchmark"],
+                        "tests": ["unittest"],
+                        "budget": "local",
+                        "context_files": [".ai/project/tasks/current.md"],
+                        "context_byte_limit": 14665,
+                        "context_overage_approval": "",
+                        "local_commands": [f"{PYTHON} -c \"pass\""],
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+            output = target / "metrics.json"
+            result = self.run_tool(
+                "scripts/benchmark_agent_loop.py",
+                "--sample-dir",
+                str(target),
+                "--brief",
+                str(brief_path),
+                "--output",
+                str(output),
+            )
+            self.assertEqual(result.returncode, 0, result.stdout)
+            metrics = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(
+                set(metrics),
+                {
+                    "context_bundle_bytes",
+                    "context_bundle_chars",
+                    "local_command_wall_seconds",
+                    "command_count",
+                    "host_evidence_status",
+                },
+            )
+            self.assertEqual(metrics["host_evidence_status"], "not_observed")
+            self.assertNotIn("token_cost", metrics)
+            self.assertNotIn("price", metrics)
+
+            brief = json.loads(brief_path.read_text(encoding="utf-8"))
+            brief["context_byte_limit"] = 1
+            brief_path.write_text(json.dumps(brief, ensure_ascii=False), encoding="utf-8")
+            over_budget = self.run_tool(
+                "scripts/benchmark_agent_loop.py",
+                "--sample-dir",
+                str(target),
+                "--brief",
+                str(brief_path),
+                "--output",
+                str(output),
+            )
+            self.assertEqual(over_budget.returncode, 1, over_budget.stdout)
+            self.assertIn("上下文超出预算", over_budget.stdout)
+
     def test_context_uses_v2_memory_and_local_extension_override(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
