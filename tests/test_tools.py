@@ -18,6 +18,7 @@ from agent_loop import (
     receipt_reusable,
     render_receipt,
     validate_artifact,
+    validate_review_cycle,
 )
 
 
@@ -236,6 +237,51 @@ class ToolTests(unittest.TestCase):
             lint = self.project_tool(target, "agent_loop.py", "lint", "--root", template_root.as_posix())
             self.assertEqual(lint.returncode, 0, lint.stdout)
             self.assertIn("中文文本检查通过", lint.stdout)
+
+    def test_agent_loop_requires_single_reviewer_dual_decision_and_original_repairer(self) -> None:
+        review = {
+            "risk_level": "medium",
+            "reviewer_worker_ids": ["reviewer-1"],
+            "brief_conforms": True,
+            "quality_passed": True,
+            "decision": "return",
+            "implementer_worker_id": "implementer-1",
+        }
+        receipt = {
+            "tree_or_commit": "abc123",
+            "verification_config_digest": "digest-1",
+            "dispatch": {"worker_id": "implementer-1"},
+            "next_action": {"worker_id": "implementer-1"},
+        }
+        for field in ("brief_conforms", "quality_passed"):
+            missing = copy.deepcopy(review)
+            del missing[field]
+            self.assertTrue(any(field in error for error in validate_review_cycle(missing, receipt)))
+
+        wrong_repairer = copy.deepcopy(receipt)
+        wrong_repairer["next_action"]["worker_id"] = "other-worker"
+        self.assertTrue(any("原 implementer" in error for error in validate_review_cycle(review, wrong_repairer)))
+
+        too_many_reviewers = copy.deepcopy(review)
+        too_many_reviewers["decision"] = "approve"
+        too_many_reviewers["reviewer_worker_ids"].append("reviewer-2")
+        self.assertTrue(any("单 reviewer" in error for error in validate_review_cycle(too_many_reviewers, receipt)))
+
+        final_receipt = copy.deepcopy(receipt)
+        final_receipt["is_final_verifier"] = True
+        final_receipt["verification"] = {"mode": "reused"}
+        self.assertTrue(any("verification" in error for error in validate_review_cycle(too_many_reviewers, final_receipt)))
+
+        valid_final = copy.deepcopy(receipt)
+        valid_final["is_final_verifier"] = True
+        valid_final["verification"] = {
+            "mode": "reused",
+            "tree_or_commit": "abc123",
+            "verification_config_digest": "digest-1",
+        }
+        approved = copy.deepcopy(review)
+        approved["decision"] = "approve"
+        self.assertEqual(validate_review_cycle(approved, valid_final), [])
 
     def test_fresh_project_quick_and_full_pass_without_unit_tests(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

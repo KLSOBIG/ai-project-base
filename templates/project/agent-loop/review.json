@@ -4,5 +4,11 @@
   "created_at_utc": "YYYY-MM-DDTHH:MM:SSZ",
   "input_summary_version": "1",
   "status": "ready",
+  "risk_level": "medium",
+  "reviewer_worker_ids": ["待填写 reviewer worker 标识。"],
+  "brief_conforms": false,
+  "quality_passed": false,
+  "decision": "return",
+  "implementer_worker_id": "待填写 implementer worker 标识。",
   "message_zh": "请用中文记录审查结论、风险和后续动作。"
 }

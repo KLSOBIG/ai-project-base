@@ -113,6 +113,68 @@ def receipt_reusable(
     )
 
 
+def validate_review_cycle(review: dict, receipt: dict) -> list[str]:
+    """Return Chinese errors for reviewer, repairer, and final-verifier evidence."""
+    if not isinstance(review, dict) or not isinstance(receipt, dict):
+        return ["review 和 receipt 必须是 JSON 对象。"]
+    errors: list[str] = []
+    for field in ("brief_conforms", "quality_passed", "decision", "implementer_worker_id"):
+        if field not in review:
+            errors.append(f"review 缺少字段：{field}")
+    if errors:
+        return errors
+    if not isinstance(review["brief_conforms"], bool):
+        errors.append("review.brief_conforms 必须是布尔值。")
+    if not isinstance(review["quality_passed"], bool):
+        errors.append("review.quality_passed 必须是布尔值。")
+
+    reviewer_ids = review.get("reviewer_worker_ids", [])
+    if review.get("risk_level") == "medium" and (
+        not isinstance(reviewer_ids, list) or len(reviewer_ids) != 1
+    ):
+        errors.append("中风险只允许单 reviewer。")
+    decision = review["decision"]
+    if decision not in {"approve", "return"}:
+        errors.append("review.decision 必须为 approve 或 return。")
+    if decision == "approve" and (
+        review["brief_conforms"] is not True or review["quality_passed"] is not True
+    ):
+        errors.append("通过必须同时满足 brief_conforms 和 quality_passed。")
+    if decision == "return":
+        expected = review["implementer_worker_id"]
+        next_action = receipt.get("next_action")
+        dispatch = receipt.get("dispatch")
+        if not isinstance(next_action, dict) or next_action.get("worker_id") != expected:
+            errors.append("退回必须交给原 implementer。")
+        if not isinstance(dispatch, dict) or dispatch.get("worker_id") != expected:
+            errors.append("receipt.dispatch.worker_id 必须为原 implementer。")
+
+    if receipt.get("is_final_verifier") or receipt.get("verifier_role") == "final":
+        verification = receipt.get("verification")
+        if not isinstance(verification, dict):
+            return [*errors, "最终 verifier receipt 缺少 verification 记录。"]
+        mode = verification.get("mode")
+        if mode == "reused":
+            if (
+                verification.get("tree_or_commit") != receipt.get("tree_or_commit")
+                or verification.get("verification_config_digest")
+                != receipt.get("verification_config_digest")
+            ):
+                errors.append("reused verification 必须匹配 tree_or_commit 和 verification_config_digest。")
+        elif mode == "executed":
+            runs = verification.get("runs")
+            passed_profiles = {
+                item.get("profile")
+                for item in runs
+                if isinstance(item, dict) and item.get("exit_code") == 0
+            } if isinstance(runs, list) else set()
+            if not {"quick", "full"}.issubset(passed_profiles):
+                errors.append("executed verification 必须含 quick、full 和退出码 0。")
+        else:
+            errors.append("最终 verifier 的 verification.mode 只能为 reused 或 executed。")
+    return errors
+
+
 def render_receipt(value: dict, limit: int = 2000) -> str:
     try:
         rendered = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True)

@@ -9,9 +9,18 @@
   "files_changed": [],
   "behavior_changes": [],
   "risk_hunks": [],
-  "verification": [],
+  "verification": {
+    "mode": "executed",
+    "runs": [
+      {"profile": "quick", "exit_code": 0},
+      {"profile": "full", "exit_code": 0}
+    ]
+  },
   "risks": [],
-  "next_action": "等待验证。",
+  "next_action": {
+    "worker_id": "待填写下一执行者标识。",
+    "message_zh": "等待验证。"
+  },
   "log_path": ".ai/work/workers/TASK-XXX.log",
   "verification_config_digest": "待填写配置摘要。",
   "dispatch": {
