@@ -1,0 +1,15 @@
+{
+  "task_id": "TASK-XXX",
+  "created_by": "coordinator",
+  "created_at_utc": "YYYY-MM-DDTHH:MM:SSZ",
+  "input_summary_version": "1",
+  "status": "ready",
+  "goal": "填写可验收目标。",
+  "scope": ["填写允许修改的范围。"],
+  "tests": ["填写验证命令。"],
+  "budget": "填写预算约束。",
+  "context_files": [".ai/project/tasks/current.md"],
+  "context_byte_limit": 14665,
+  "context_overage_approval": "",
+  "message_zh": "请根据当前任务填写 brief。"
+}

@@ -13,7 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from agent_loop import receipt_reusable, render_receipt, validate_artifact
+from agent_loop import (
+    lint_human_text,
+    receipt_reusable,
+    render_receipt,
+    validate_artifact,
+)
 
 
 class ToolTests(unittest.TestCase):
@@ -189,6 +194,42 @@ class ToolTests(unittest.TestCase):
         rendered = render_receipt({**receipt, "message_zh": "长" * 2001})
         self.assertIn("错误", rendered)
         self.assertLess(len(rendered), 2000)
+
+    def test_agent_loop_lint_requires_chinese_human_text(self) -> None:
+        fixed_tokens = {"BLOCKED", "gpt-5.6-terra", "tree_or_commit"}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            english = self.write(root, "english.json", '{"message_zh": "review failed"}\n')
+            self.assertTrue(any("english.json" in error for error in lint_human_text(english, fixed_tokens)))
+
+            chinese = self.write(root, "chinese.json", '{"message_zh": "审查失败：缺少单元测试"}\n')
+            self.assertEqual(lint_human_text(chinese, fixed_tokens), [])
+
+            markdown = self.write(root, "english.md", "# 中文标题\n\nreview failed\n")
+            self.assertTrue(any("english.md" in error for error in lint_human_text(markdown, fixed_tokens)))
+
+            for index, token in enumerate(sorted(fixed_tokens)):
+                machine = self.write(root, f"machine-{index}.json", json.dumps({"value": token}))
+                self.assertEqual(lint_human_text(machine, fixed_tokens), [])
+
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            template_root = target / ".ai/project/agent-loop"
+            self.assertEqual(
+                sorted(path.name for path in template_root.iterdir()),
+                [
+                    "brief.json",
+                    "receipt.json",
+                    "review-package.json",
+                    "review.json",
+                    "root-envelope.md",
+                ],
+            )
+            lint = self.project_tool(target, "agent_loop.py", "lint", "--root", template_root.as_posix())
+            self.assertEqual(lint.returncode, 0, lint.stdout)
+            self.assertIn("中文文本检查通过", lint.stdout)
 
     def test_fresh_project_quick_and_full_pass_without_unit_tests(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

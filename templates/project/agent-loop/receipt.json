@@ -1,0 +1,30 @@
+{
+  "task_id": "TASK-XXX",
+  "created_by": "implementation worker",
+  "created_at_utc": "YYYY-MM-DDTHH:MM:SSZ",
+  "input_summary_version": "1",
+  "status": "completed",
+  "tree_or_commit": "待填写提交或 tree 标识。",
+  "completed": false,
+  "files_changed": [],
+  "behavior_changes": [],
+  "risk_hunks": [],
+  "verification": [],
+  "risks": [],
+  "next_action": "等待验证。",
+  "log_path": ".ai/work/workers/TASK-XXX.log",
+  "verification_config_digest": "待填写配置摘要。",
+  "dispatch": {
+    "dispatch_api": "collaboration.spawn_agent",
+    "parent_task": "/root",
+    "worker_id": "待填写 worker 标识。",
+    "requested_profile": "standard",
+    "requested_model": "gpt-5.6-terra",
+    "requested_reasoning_effort": "low",
+    "actual_model": "不可观测",
+    "model_mismatch_status": "不可观测",
+    "state": "created",
+    "attempts": 1
+  },
+  "message_zh": "请填写验证结果、风险与下一步。"
+}

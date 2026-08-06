@@ -1,0 +1,8 @@
+{
+  "task_id": "TASK-XXX",
+  "created_by": "reviewer",
+  "created_at_utc": "YYYY-MM-DDTHH:MM:SSZ",
+  "input_summary_version": "1",
+  "status": "ready",
+  "message_zh": "请用中文记录审查结论、风险和后续动作。"
+}

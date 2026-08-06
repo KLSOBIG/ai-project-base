@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import argparse
 import json
+from pathlib import Path
 
 
 COMMON_FIELDS = (
@@ -50,6 +52,7 @@ DISPATCH_FIELDS = (
     "attempts",
 )
 UNOBSERVABLE_VALUES = {"不可观测", "unknown"}
+FIXED_TOKENS = {"BLOCKED", "gpt-5.6-terra", "tree_or_commit"}
 
 
 def missing_fields(value: dict, fields: tuple[str, ...], prefix: str = "") -> list[str]:
@@ -118,3 +121,74 @@ def render_receipt(value: dict, limit: int = 2000) -> str:
     if len(rendered) > limit:
         return f"错误：收据渲染结果超过 {limit} 字符限制。"
     return rendered
+
+
+def has_han(value: str) -> bool:
+    return any("\u4e00" <= char <= "\u9fff" for char in value)
+
+
+def lint_human_text(path: Path, fixed_tokens: set[str]) -> list[str]:
+    """Return Chinese lint errors for Markdown prose and JSON *_zh values."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [f"{path}：无法读取文件（{exc}）。"]
+    if path.suffix == ".md":
+        body = "\n".join(
+            line.strip()
+            for line in text.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        )
+        if body and body not in fixed_tokens and not has_han(body):
+            return [f"{path}：Markdown 正文必须包含中文。"]
+        return []
+    if path.suffix != ".json":
+        return []
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError as exc:
+        return [f"{path}：JSON 格式错误（{exc.msg}）。"]
+
+    errors: list[str] = []
+
+    def visit(item: object, key: str = "") -> None:
+        if isinstance(item, dict):
+            for child_key, child_value in item.items():
+                visit(child_value, str(child_key))
+        elif isinstance(item, list):
+            for child_value in item:
+                visit(child_value, key)
+        elif key.endswith("_zh") and (
+            not isinstance(item, str) or (item not in fixed_tokens and not has_han(item))
+        ):
+            errors.append(f"{path}：字段 {key} 必须包含中文。")
+
+    visit(value)
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="检查任务循环工件。")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    lint = subparsers.add_parser("lint", help="检查人读文本是否含中文")
+    lint.add_argument("--root", type=Path, required=True, help="工件模板目录")
+    args = parser.parse_args(argv)
+    if args.command != "lint":
+        return 2
+    if not args.root.is_dir():
+        print(f"错误：工件目录不存在：{args.root}")
+        return 2
+    errors: list[str] = []
+    for path in sorted(args.root.rglob("*")):
+        if path.is_file() and path.suffix in {".md", ".json"}:
+            errors.extend(lint_human_text(path, FIXED_TOKENS))
+    if errors:
+        print("\n".join(errors))
+        print(f"中文文本检查失败：{len(errors)} 个问题。")
+        return 1
+    print("中文文本检查通过。")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

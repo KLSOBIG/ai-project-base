@@ -1,0 +1,12 @@
+{
+  "task_id": "TASK-XXX",
+  "created_by": "reviewer",
+  "created_at_utc": "YYYY-MM-DDTHH:MM:SSZ",
+  "input_summary_version": "1",
+  "status": "ready",
+  "brief_trace": "填写 brief 标识。",
+  "stat": "填写文件统计。",
+  "risk_hunks": [],
+  "verification": [],
+  "message_zh": "请依据 brief 审查风险片段与验证证据。"
+}
