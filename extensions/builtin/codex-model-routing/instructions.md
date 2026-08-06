@@ -27,13 +27,11 @@
 
 ## 必须执行的时序
 
-1. 主线程只读了解需求、接口、当前任务和最小必要上下文，记录目标、边界、风险与验收标准。
-2. 主线程把所有会产生写入的实施工作派发给一个 worker。默认只启动一个 worker；派发前先检查当前顶层主任务的 worker 台账并优先复用。
-3. worker 在限定范围内修改实现、编写测试并运行最相关验证；失败时由 worker 修复并重跑。
-4. worker 返回有界验收收据。普通风险任务由同一 worker 自查并继续验证；中风险任务派发独立低成本 reviewer；只有命中高成本升级触发项时主线程才定点读取风险片段或升级模型。
-5. 修复、返工和最终验证优先通过 `followup_task` 复用原 worker。若 Host 没有成功发出真实 `followup_task`，但 `spawn_agent` 能力可用、创建预算和并发槽位允许，可新建同 profile 的原生 worker继续；这不是 CLI 或独立任务 fallback。
-6. verifier-release worker 复用与当前 tree、验证配置摘要完全一致的验证收据，避免重复 quick/full；tree 或验证配置变化后收据立即失效。它负责失败修复、最终验证、任务收口与归档。
-7. 用户已授权 Git 发布时，verifier-release worker 完成提交、推送和远端引用核对；主线程只接收最终收据并报告。
+1. 根主流程只一次调用 `collaboration.spawn_agent`，显式以 Terra profile 派发协调器；根只保存任务信封、派发证据和最终收据，不直接实施或修复。
+2. 协调器先按 brief 执行 preflight，再进入 task loop；它记录 `dispatch_state`，并为每次实现派发保存 `native_worker_dispatch_api`、`dispatch_evidence_fields` 与 `native_dispatch_states` 规定的证据。
+3. 协调器优先用 `followup_task` 回原 implementer 处理修复、验证与返工；只有复用路由真实不可用且预算允许时，才按原生规则新建同 profile worker。
+4. 普通风险由原 implementer 自审；中风险任务派发独立低成本 reviewer，且只增加单 reviewer；最终 verifier-release 复用同 tree/digest 收据，执行最终验证、收口和已授权的发布。
+5. receipt 必须写入 Host 可观测性：可观测时记录实际模型及 mismatch，不可观测时明确标记“不可观测”，绝不伪造 Host 结果。
 
 只有两个以上子任务修改集互不重叠、接口依赖清晰且并行确实减少总时长时，才并行派发；同时运行数不得超过 `max_parallel_implementation_agents`。该并行上限独立于 `native_worker_creation_budget_per_task`：前者限制瞬时并发，后者限制一个顶层主任务从开始到结束累计成功创建的原生 worker 数。不要为形式拆出会竞争同一文件或重复读取完整上下文的子线程。
 

@@ -432,6 +432,35 @@ class GateTests(unittest.TestCase):
             self.assertNotIn("或等价 " + "API", instructions)
             self.assertNotIn("允许直接实施", instructions)
 
+    def test_installed_routing_declares_single_root_dispatch_and_no_default_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+
+            instructions = (
+                target
+                / ".ai/base/extensions/builtin/codex-model-routing/instructions.md"
+            ).read_text(encoding="utf-8")
+            for phrase in (
+                "根主流程只一次",
+                "协调器",
+                "原 implementer",
+                "单 reviewer",
+                "最终 verifier-release",
+                "not_attempted",
+                "request_error",
+                "created",
+                "最多尝试两次",
+            ):
+                self.assertIn(phrase, instructions)
+            self.assertNotIn("默认 CLI fallback", instructions)
+            self.assertNotIn("根主线程直接修复", instructions)
+
+            bootstrap = (target / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertLessEqual(len(bootstrap.splitlines()), 16)
+            self.assertIn("context.py --coordinator", bootstrap)
+
     def test_create_thread_and_sol_are_not_valid_worker_routing(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
