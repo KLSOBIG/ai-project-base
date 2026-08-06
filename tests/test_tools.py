@@ -67,7 +67,10 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
 
             root_names = {path.name for path in target.iterdir()}
-            self.assertEqual(root_names, {".ai", ".gitignore", "AGENTS.md", "README.md"})
+            self.assertEqual(
+                root_names, {".ai", ".gitignore", "AGENTS.md", "README.md", "tests"}
+            )
+            self.assertTrue((target / "tests/__init__.py").is_file())
             self.assertFalse((target / ".github").exists())
             self.assertFalse((target / "scripts").exists())
             self.assertFalse((target / "docs").exists())
@@ -126,6 +129,18 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(
                 (with_ci / ".github/workflows/ai-project-base.yml").is_file()
             )
+
+    def test_fresh_project_quick_and_full_pass_without_unit_tests(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            self.assertTrue((target / "tests/__init__.py").is_file())
+
+            for profile in ("quick", "full"):
+                result = self.project_tool(target, "verify.py", "--profile", profile)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertIn("unittest discover", result.stdout)
 
     def test_fresh_project_quick_and_full_fail_for_failing_unittest(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

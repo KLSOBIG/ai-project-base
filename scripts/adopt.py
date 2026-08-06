@@ -151,6 +151,16 @@ def copy_entries(
     return actions
 
 
+def ensure_test_scaffold(target: Path, dry_run: bool) -> str:
+    path = target / "tests/__init__.py"
+    if path.is_file():
+        return "keep"
+    if not dry_run:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+    return "create"
+
+
 def merge_missing(target: dict, defaults: dict) -> bool:
     changed = False
     for key, default_value in defaults.items():
@@ -570,6 +580,7 @@ def main(argv: list[str] | None = None) -> int:
             keep_action="keep",
         )
         actions.extend(create_only_actions)
+        actions.append((ensure_test_scaffold(target, args.dry_run), "tests/__init__.py"))
         if ("keep", "AGENTS.md") in create_only_actions:
             actions.append((integrate_existing_agents(target, args.dry_run), "AGENTS.md"))
         if args.with_ci:
