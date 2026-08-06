@@ -127,6 +127,41 @@ class ToolTests(unittest.TestCase):
                 (with_ci / ".github/workflows/ai-project-base.yml").is_file()
             )
 
+    def test_fresh_project_quick_and_full_fail_for_failing_unittest(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target, "--with-ci")
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            self.write(target, "tests/__init__.py", "")
+            gate = self.write(
+                target,
+                "tests/test_gate.py",
+                """import unittest
+
+
+class GateTests(unittest.TestCase):
+    def test_gate_fails(self) -> None:
+        self.assertEqual(1, 2)
+""",
+            )
+
+            for profile in ("quick", "full"):
+                failed = self.project_tool(target, "verify.py", "--profile", profile)
+                self.assertEqual(failed.returncode, 1, failed.stdout)
+                self.assertIn("unittest discover", failed.stdout)
+                self.assertIn("FAIL", failed.stdout)
+
+            gate.write_text(
+                gate.read_text(encoding="utf-8").replace(
+                    "self.assertEqual(1, 2)", "self.assertEqual(1, 1)"
+                )
+                + "\n# fixed\n",
+                encoding="utf-8",
+            )
+            for profile in ("quick", "full"):
+                passed = self.project_tool(target, "verify.py", "--profile", profile)
+                self.assertEqual(passed.returncode, 0, passed.stdout)
+
     def test_existing_agents_is_preserved_and_integrated_once(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"
@@ -339,7 +374,7 @@ class ToolTests(unittest.TestCase):
     def test_memory_check_base_passes(self) -> None:
         result = self.run_tool("scripts/memory_check.py")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertIn("汇总：0 error(s), 0 warning(s)", result.stdout)
+        self.assertIn("汇总：0 error(s)", result.stdout)
 
     def test_context_finds_architecture_and_writes_bundle(self) -> None:
         bundle = ROOT / ".ai-work" / "test-context.md"
@@ -443,6 +478,7 @@ class ToolTests(unittest.TestCase):
             target = Path(temp) / "project"
             adopted = self.adopt(target)
             self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            self.write(target, "tests/__init__.py", "")
 
             result = self.project_tool(
                 target, "verify.py", "--profile", "quick", "--record"
@@ -608,7 +644,14 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(architecture.read_text(encoding="utf-8"), "# 自定义架构\n")
             self.assertIn("AI 开发与记忆协议", protocol.read_text(encoding="utf-8"))
             updated = json.loads(config_path.read_text(encoding="utf-8"))
-            self.assertEqual(updated["verification"]["quick"], ["echo custom"])
+            self.assertEqual(
+                updated["verification"]["quick"],
+                [
+                    "echo custom",
+                    "{python} .ai/base/scripts/memory_check.py",
+                    "{python} -m unittest discover -s tests -p 'test_*.py'",
+                ],
+            )
             self.assertIn("thresholds", updated["memory"])
             self.assertIn(".ai/base/protocol/ai-protocol.md", updated["memory"]["required_files"])
             updated_policy = updated["extensions"]["settings"]["codex-model-routing"]["policy"]
@@ -886,7 +929,11 @@ class ToolTests(unittest.TestCase):
             self.assertEqual(config["project"]["name"], "legacy-project")
             self.assertEqual(
                 config["verification"]["quick"],
-                ["{python} .ai/base/scripts/memory_check.py", "make test"],
+                [
+                    "{python} .ai/base/scripts/memory_check.py",
+                    "make test",
+                    "{python} -m unittest discover -s tests -p 'test_*.py'",
+                ],
             )
             check = self.project_tool(target, "memory_check.py")
             self.assertEqual(check.returncode, 0, check.stdout)

@@ -175,6 +175,18 @@ def merge_unique_list(target: dict, key: str, defaults: list) -> bool:
     return changed
 
 
+def ensure_verification_contract(config: dict, defaults: dict) -> bool:
+    changed = False
+    for profile in ("quick", "full"):
+        commands = config.setdefault("verification", {}).setdefault(profile, [])
+        required = defaults["verification"][profile]
+        for command in required:
+            if command not in commands:
+                commands.append(copy.deepcopy(command))
+                changed = True
+    return changed
+
+
 def template_config_path(source: Path, manifest: dict, mode: str) -> Path:
     for entry in manifest.get("create_only", []):
         if isinstance(entry, dict) and entry.get("target") == ".ai/project/config.json":
@@ -206,6 +218,7 @@ def load_json(path: Path) -> dict:
 
 def migrate_v2_config(defaults: dict, config: dict) -> bool:
     changed = merge_missing(config, defaults)
+    changed = ensure_verification_contract(config, defaults) or changed
     for section_name, keys in {
         "extensions": ("search_paths",),
         "context": ("always_include", "roots", "exclude_dirs", "extensions"),

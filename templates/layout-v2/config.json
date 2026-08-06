@@ -145,10 +145,12 @@
   },
   "verification": {
     "quick": [
-      "{python} .ai/base/scripts/memory_check.py"
+      "{python} .ai/base/scripts/memory_check.py",
+      "{python} -m unittest discover -s tests -p 'test_*.py'"
     ],
     "full": [
-      "{python} .ai/base/scripts/memory_check.py"
+      "{python} .ai/base/scripts/memory_check.py",
+      "{python} -m unittest discover -s tests -p 'test_*.py'"
     ],
     "timeout_seconds": 900,
     "stop_on_failure": true
