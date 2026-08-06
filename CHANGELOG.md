@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0 - 2026-08-06
+
+- quick/full 增加项目单测门禁与 fresh-project E2E，更新时补齐缺失任务循环工件和默认验证命令，同时保留项目定制；
+- 新增受 brief 文件白名单和 14,665 B 预算约束的协调器上下文、中文工件 lint、review/repair/final-verifier 回执检查；
+- 根主流程改为一次派发 Terra 协调器，模板和安装入口明确原 implementer 返工、单 reviewer 与最终 verifier-release；
+- 新增本地基准记录与 Host E2E 清单；仅记录本地指标，未声称 Token、价格、Host 创建或实际模型观测。
+
 ## 2.5.0 - 2026-08-03
 
 - 根主线程改用最小上下文，只处理任务信封、文件统计、验收收据和高风险片段，不再默认读取完整 diff、日志、README 与协议；

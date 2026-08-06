@@ -59,6 +59,15 @@
 - 验证方式：迁移测试同时检查新默认与自定义预算、摘要上限、worker 数量和模型 profile 的保留；Host 行为以 worker/task 事件为证据；
 - 边界：逻辑 `released` 不等于删除或归档 Codex UI 历史，顶层任务归档也不能作为物理删除证据。
 
+## 配置映射不等于实际模型
+
+- **适用范围**：使用 `codex-model-routing` profile 和 receipt 的任务循环项目。
+- **现象**：receipt 把请求的 profile/model 写成 Host 已实际使用的模型，或把配置映射当作实际模型匹配证据。
+- **根因**：配置只能证明请求参数；实际模型与 mismatch 只有 Host 可观测事件才能证明。
+- **解决方式**：receipt 的 `actual_model` 和 `model_mismatch_status` 在本地契约中只能为“不可观测”或 `unknown`；Host 可观测时再按事件比对，并记录为 Host E2E 证据。
+- **验证方式**：单测拒绝伪造的实际模型匹配；Host 创建和实际模型不由本地 Python 声称已验证。
+- **不适用情况**：Host 明确提供可审计事件时，可以记录该事件的实际观测结果。
+
 只记录未来可能复用、已有证据支持的经验。保持主题化，不按时间无限追加。
 
 ## 写入模板

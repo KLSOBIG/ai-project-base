@@ -725,6 +725,20 @@ class GateTests(unittest.TestCase):
             self.assertEqual(over_budget.returncode, 1, over_budget.stdout)
             self.assertIn("上下文超出预算", over_budget.stdout)
 
+    def test_agent_loop_documentation_records_verified_boundaries(self) -> None:
+        architecture = (ROOT / "docs/architecture.md").read_text(encoding="utf-8")
+        operations = (ROOT / "docs/operations.md").read_text(encoding="utf-8")
+        lessons = (ROOT / "feedback/lessons.md").read_text(encoding="utf-8")
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("工件 schema 与收据复用", architecture)
+        self.assertIn("quick/full", operations)
+        self.assertIn("Host E2E", operations)
+        self.assertIn("配置映射不等于实际模型", lessons)
+        self.assertIn("## 2.6.0", changelog)
+        documented = "\n".join((architecture, operations, lessons, changelog))
+        self.assertNotIn("本地 Python 已验证 Host 创建", documented)
+        self.assertNotIn("本地 Python 已验证实际模型", documented)
+
     def test_context_uses_v2_memory_and_local_extension_override(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             target = Path(temp) / "project"

@@ -40,3 +40,9 @@
 | 现象 | 快速确认 | 安全处理 | 升级条件 |
 |---|---|---|---|
 | 待填写 | 待填写 | 待填写 | 待填写 |
+
+## 任务循环验证与证据边界
+
+- quick/full 都执行 `unittest discover`；基座源码 full 还执行 `compileall`。fresh project E2E 覆盖故障单测使两个 profile 失败、修正后恢复通过，以及更新时补回缺失单测门禁并保留项目定制。
+- 本地 `scripts/benchmark_agent_loop.py` 仅记录上下文 bundle 的字节/字符数、本地命令墙钟时间、命令数量和 `host_evidence_status`。它不读取网络、模型、Token 或价格。
+- Host E2E 按 `examples/agent-loop-host-e2e.md` 人工或 Host 自动检查 `spawn_agent` 事件、显式 model/effort/fork、根只创建协调器和 receipt 模型可观测性。Host 未观测时记录“不可观测”；本地 Python 验证不能替代这些证据。

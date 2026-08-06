@@ -66,3 +66,11 @@ worker 只能由当前父任务的 `collaboration.spawn_agent` 创建，并显�
 清单的每个 managed 文件同时声明源码仓库路径、安装包路径和目标路径，使展开的基座源码与已安装的 `.ai/base` 都能作为分发源。v1 迁移先复制旧项目记忆并备份配置，校验目标后才清理已知旧基座文件；未知文档和业务文件不参与清理。
 
 基座源仓库仍使用展开布局并标记为 `project.template_repository: true`，便于开发测试且不保留维护任务流水。普通下游项目初始化为 `false` 并正常归档任务。
+
+## 任务循环工件 schema 与收据复用
+
+`scripts/agent_loop.py` 为任务循环提供仅标准库的 JSON 工件契约：brief、review package、review 和 receipt 模板使用稳定英文 key，面向人的 `message_zh` 与 Markdown 正文必须包含中文。receipt 记录 tree、验证配置摘要、派发证据和 Host 可观测性；未观测实际模型时只能标记“不可观测”，不得由配置映射推断。
+
+收据复用只在 `tree_or_commit` 与 `verification_config_digest` 双键完全匹配时成立。协调器上下文只读取 brief 明示的相对文件，拒绝绝对路径、目录逃逸、重复和不存在文件；默认预算为 14,665 B，未获中文批准的超限请求不会渲染或写出 bundle。
+
+路由扩展规定根主流程只一次派发协调器。协调器记录 `dispatch_state`，返工优先回原 implementer；中风险只有单 reviewer，最终 verifier-release 必须复用双键匹配的验证，或记录 quick/full 的重新执行结果。该架构分发检查契约，不把本地 Python 测试当作 Host 事件证据。
