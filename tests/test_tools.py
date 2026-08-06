@@ -176,6 +176,12 @@ class ToolTests(unittest.TestCase):
         errors = validate_artifact("receipt", missing_message)
         self.assertTrue(any("message_zh" in error and "缺少" in error for error in errors))
 
+        forged_model = copy.deepcopy(receipt)
+        forged_model["dispatch"]["actual_model"] = "gpt-5.6-terra"
+        forged_model["dispatch"]["model_mismatch_status"] = "matched"
+        errors = validate_artifact("receipt", forged_model)
+        self.assertTrue(any("actual_model" in error and "不可观测" in error for error in errors))
+
         self.assertTrue(receipt_reusable(receipt, "abc123", "digest-1"))
         self.assertFalse(receipt_reusable(receipt, "def456", "digest-1"))
         self.assertFalse(receipt_reusable(receipt, "abc123", "digest-2"))

@@ -41,6 +41,7 @@ DISPATCH_FIELDS = (
     "state",
     "attempts",
 )
+UNOBSERVABLE_VALUES = {"不可观测", "unknown"}
 
 
 def missing_fields(value: dict, fields: tuple[str, ...], prefix: str = "") -> list[str]:
@@ -62,6 +63,12 @@ def validate_artifact(kind: str, value: dict) -> list[str]:
     dispatch = value.get("dispatch")
     if isinstance(dispatch, dict):
         errors.extend(missing_fields(dispatch, DISPATCH_FIELDS, "dispatch."))
+        actual_model = dispatch.get("actual_model")
+        if actual_model is not None and actual_model not in UNOBSERVABLE_VALUES:
+            errors.append("字段 dispatch.actual_model 必须为不可观测或 unknown。")
+        mismatch_status = dispatch.get("model_mismatch_status")
+        if mismatch_status is not None and mismatch_status not in UNOBSERVABLE_VALUES:
+            errors.append("字段 dispatch.model_mismatch_status 必须为不可观测或 unknown。")
     elif "dispatch" in value:
         errors.append("字段 dispatch 必须是对象。")
 
