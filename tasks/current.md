@@ -2,60 +2,65 @@
 
 ## 标识
 
-- ID：TASK-XXX
-- 状态：待开始
-- 日期：YYYY-MM-DD
-- 负责人：AI / Human
+- ID：TASK-2026-08-06-AGENT-LOOP-REDESIGN
+- 状态：进行中
+- 日期：2026-08-06
+- 负责人：implementation worker
 
 ## 目标
 
-待填写一个可验收的目标。
+基于已保存的基线、根因与 Superpowers 机制证据，形成低 Token、低轮次、模型可验证、全中文约束的新多智能体流程设计；根主流程不编码、不验证。
 
 ## 范围
 
 ### 包含
 
-- 待填写。
+- 写入流程重设计规格，定义角色、状态、派发证据、验证、失败处理、迁移与 E2E 验收。
+- 将 quick/full 漏跑项目单测纳入明确的修复模板和验收门禁。
 
 ### 不包含
 
-- 待填写。
+- 任何代码、配置、模板或运行时价格模块实现。
+- 任务归档、生产发布或推送。
 
 ## 约束
 
-- 待填写兼容性、安全性、性能或时间约束。
+- 根主线程仅形成最小任务信封并一次派发，不读完整 diff、不编码、不运行验证。
+- 流程文案、字段说明、面向用户的报错和收据说明必须为中文；固定 API、状态和命令常量保留原值。
+- 不以仓库配置冒充实际模型证据；实际模型不可观测时明确记录。
 
-## 角色分工
+## 角色与派发台账
 
-- 根主线程（默认 orchestrator）：使用最小上下文确定边界、派发、读取文件统计与有界验收收据、处理高风险升级和最终报告；不得修改实现、运行验证或默认读取完整 diff；
-- implementation worker：仅当父线程任务明确包含 `role=implementation worker` 时，才可在限定范围内写入、测试和针对性验证；默认不得再派发；
-- verifier-release worker：仅当父线程任务明确包含 `role=verifier-release worker` 时，才可执行最终验证、失败修复、记忆收口和任务归档；用户已授权时同时完成 Git 提交和推送。默认不得再派发，可明确授权同一 worker 继续承担。
-
-启用 orchestrator-only policy 时，worker 只能由当前父任务的 `collaboration.spawn_agent` 创建；`create_thread`、独立任务和新会话不是 worker，不计合规派发且不得 fallback。每次派发从配置选择 profile，显式传入 `model`、`reasoning_effort` 和 `fork_turns="none"` 或有限正整数；记录派发 API、父任务、worker ID、请求 profile/model/effort，并在可观测时记录实际模型与 mismatch。实际模型不匹配或使用主模型时不算合规 `created`，除非用户明确批准升级。主线程完成只读审查，不强制独立 reviewer。每个顶层主任务维护累计创建预算和独立的最大并行数；修复、返工与最终验证优先通过 `followup_task` 复用已完成或空闲 worker。worker 生命周期为 `created -> running -> completed -> summarized -> released`，`released` 仅是调度器逻辑释放，不删除或归档 Codex UI 历史。返回主线程的结构化摘要有长度上限，完整日志写临时工作目录。文字说明、`functions.exec`、错误工具路由或无 Host 返回值均为 `not_attempted`；连续错误路由达到纠正上限后仍保持 `not_attempted` 并 `BLOCKED`，不能谎报接口失败或触发 CLI fallback。只有实际 `spawn_agent` 返回错误才是 `request_error`，返回 worker/task 标识或 Host 创建事件才是 `created`。用户要求可见过程时禁止 fallback；主线程不得降级实施或运行验证。顶层任务归档与子智能体物理删除不得混同。
+| 字段 | 本次记录 |
+|---|---|
+| dispatch_api | `collaboration.spawn_agent` |
+| parent_task | `/root` |
+| worker_id | `/root/workflow_design` |
+| requested_profile | `complex` |
+| requested_model | `gpt-5.6-terra` |
+| requested_reasoning_effort | `medium` |
+| actual_model | 不可观测 |
+| model_mismatch_status | 不可观测；已记录请求参数，未宣称实际模型 |
 
 ## 计划
 
-- [ ] 阅读相关上下文；
-- [ ] 确认现有行为和测试；
-- [ ] 实现最小改动；
-- [ ] 增加或更新测试；
-- [ ] 执行 quick 验证；
-- [ ] 执行适用的 full 验证；
-- [ ] 对照五类记忆完成收口；
-- [ ] 将任务状态设为完成并归档。
+- [x] 读取协议、路由扩展、当前任务、指定实测和参考证据。
+- [x] 形成并自审流程规格。
+- [x] 提交仅含规格和当前任务的变更。
+- [ ] 由父任务安排后续评审或实施；本任务不归档。
 
 ## 验证
 
 | 命令或检查 | 状态 | 证据/说明 |
 |---|---|---|
-| `python3 scripts/verify.py --profile quick` | 未执行 | |
+| 规格占位符、矛盾、歧义、范围扫描 | 通过 | 未发现未完成标记、章节矛盾、未定义责任边界或超范围实现承诺。 |
+| `python3 scripts/memory_check.py` | 待执行 | 写入后执行，检查长期文档结构。 |
 
 ## 发现与临时假设
 
-> 未确认的内容只能留在这里或 `.ai-work/`，不得直接进入长期记忆。
-
-- 暂无。
+- 实测只提供字节/字符和本地命令墙钟时间；没有 API Token、Host 延迟或实际模型遥测，规格不得将估算写成实测 Token 或实际模型。
+- 默认项目模板的 quick/full 已在当前基座配置中列入 `unittest discover`；本规格要求迁移和 E2E 防止回归。
 
 ## 完成摘要
 
-- 待完成后填写。
+- 进行中：仅设计文档与本任务记录获准提交；不归档。
