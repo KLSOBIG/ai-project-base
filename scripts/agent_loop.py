@@ -158,9 +158,7 @@ def lint_human_text(path: Path, fixed_tokens: set[str]) -> list[str]:
         elif isinstance(item, list):
             for child_value in item:
                 visit(child_value, key)
-        elif key.endswith("_zh") and (
-            not isinstance(item, str) or (item not in fixed_tokens and not has_han(item))
-        ):
+        elif key.endswith("_zh") and (not isinstance(item, str) or not has_han(item)):
             errors.append(f"{path}：字段 {key} 必须包含中文。")
 
     visit(value)

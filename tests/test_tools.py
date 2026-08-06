@@ -209,6 +209,12 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(any("english.md" in error for error in lint_human_text(markdown, fixed_tokens)))
 
             for index, token in enumerate(sorted(fixed_tokens)):
+                token_message = self.write(
+                    root, f"message-{index}.json", json.dumps({"message_zh": token})
+                )
+                self.assertTrue(
+                    any(f"message-{index}.json" in error for error in lint_human_text(token_message, fixed_tokens))
+                )
                 machine = self.write(root, f"machine-{index}.json", json.dumps({"value": token}))
                 self.assertEqual(lint_human_text(machine, fixed_tokens), [])
 
