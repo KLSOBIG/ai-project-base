@@ -621,7 +621,8 @@ def main(argv: list[str] | None = None) -> int:
     actions.append((update_gitignore(target, gitignore_lines, args.dry_run), ".gitignore"))
 
     for action, rel in actions:
-        print(f"{action:>12}  {rel}")
+        label = "保留项目文件" if action == "keep" else action
+        print(f"{label:>12}  {rel}")
     print(f"\n基座版本：{manifest.get('version', 'unknown')}")
     print("布局：v2（根目录入口 + .ai/base + .ai/project + .ai/work）")
     print("下一步：填写 .ai/project/config.json 和 .ai/project/memory/。")

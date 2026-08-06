@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -974,6 +975,62 @@ class GateTests(unittest.TestCase):
             self.assertEqual(updated_profiles["critical"]["model"], "gpt-5.6-terra")
             self.assertEqual(
                 updated_profiles["mechanical"]["model"], "project-custom-model"
+            )
+
+    def test_update_adds_agent_loop_contract_without_overwriting_customization(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            target = Path(temp) / "project"
+            adopted = self.adopt(target)
+            self.assertEqual(adopted.returncode, 0, adopted.stdout)
+            shutil.rmtree(target / ".ai/project/agent-loop")
+            config_path = self.config_path(target)
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["verification"]["quick"] = ["echo custom"]
+            routing = config["extensions"]["settings"]["codex-model-routing"]
+            routing["profiles"]["mechanical"]["model"] = "custom-model"
+            routing["policy"]["project_custom_dispatch_label"] = "keep-me"
+            config_path.write_text(
+                json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
+            before = config_path.read_bytes()
+
+            dry_run = self.adopt(target, "--update", "--dry-run")
+            self.assertEqual(dry_run.returncode, 0, dry_run.stdout)
+            self.assertEqual(config_path.read_bytes(), before)
+            self.assertFalse((target / ".ai/project/agent-loop").exists())
+
+            update = self.adopt(target, "--update")
+            self.assertEqual(update.returncode, 0, update.stdout)
+            agent_loop = target / ".ai/project/agent-loop"
+            self.assertEqual(
+                sorted(path.name for path in agent_loop.iterdir()),
+                [
+                    "brief.json",
+                    "receipt.json",
+                    "review-package.json",
+                    "review.json",
+                    "root-envelope.md",
+                ],
+            )
+            updated = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertIn("echo custom", updated["verification"]["quick"])
+            self.assertIn(
+                "{python} -m unittest discover -s tests -p 'test_*.py'",
+                updated["verification"]["quick"],
+            )
+            updated_routing = updated["extensions"]["settings"]["codex-model-routing"]
+            self.assertEqual(updated_routing["profiles"]["mechanical"]["model"], "custom-model")
+            self.assertEqual(updated_routing["policy"]["project_custom_dispatch_label"], "keep-me")
+            self.assertEqual(self.project_tool(target, "memory_check.py").returncode, 0)
+
+            snapshot = {
+                path.name: path.read_bytes() for path in agent_loop.iterdir()
+            }
+            repeated = self.adopt(target, "--update")
+            self.assertEqual(repeated.returncode, 0, repeated.stdout)
+            self.assertIn("保留项目文件", repeated.stdout)
+            self.assertEqual(
+                {path.name: path.read_bytes() for path in agent_loop.iterdir()}, snapshot
             )
 
     def test_v240_update_to_v250_adds_cost_controls_without_overriding_customization(self) -> None:
