@@ -182,6 +182,9 @@ def run_coordinator(root: Path, brief_path: Path, bundle: Path | None) -> int:
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
+    if total_bytes > brief["context_byte_limit"] and not brief["context_overage_approval"]:
+        print("上下文超出预算：未获得中文批准。", file=sys.stderr)
+        return 1
     text = coordinator_bundle_text(root, files, total_bytes, brief)
     if bundle:
         output = bundle if bundle.is_absolute() else root / bundle
@@ -190,9 +193,6 @@ def run_coordinator(root: Path, brief_path: Path, bundle: Path | None) -> int:
         print(f"已写入协调器上下文包：{relative_path(output, root)}")
     else:
         print(text)
-    if total_bytes > brief["context_byte_limit"] and not brief["context_overage_approval"]:
-        print("上下文超出预算：未获得中文批准。", file=sys.stderr)
-        return 1
     return 0
 
 

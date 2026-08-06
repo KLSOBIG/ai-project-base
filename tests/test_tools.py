@@ -520,6 +520,7 @@ class GateTests(unittest.TestCase):
             brief = json.loads(brief_path.read_text(encoding="utf-8"))
             brief["context_byte_limit"] = 1
             brief_path.write_text(json.dumps(brief, ensure_ascii=False), encoding="utf-8")
+            denied_bundle = ".ai/work/denied-coordinator.md"
             over_budget = self.project_tool(
                 target,
                 "context.py",
@@ -527,10 +528,12 @@ class GateTests(unittest.TestCase):
                 "--brief",
                 brief_path.relative_to(target).as_posix(),
                 "--bundle",
-                bundle,
+                denied_bundle,
             )
             self.assertEqual(over_budget.returncode, 1, over_budget.stdout)
             self.assertIn("上下文超出预算", over_budget.stdout)
+            self.assertFalse((target / denied_bundle).exists())
+            self.assertNotIn(".ai/project/config.json", over_budget.stdout)
 
     def test_context_uses_v2_memory_and_local_extension_override(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
