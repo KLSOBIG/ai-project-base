@@ -19,7 +19,6 @@ KIND_FIELDS = {
         "tests",
         "budget",
         "context_files",
-        "context_byte_limit",
         "context_overage_approval",
     ),
     "review_package": ("brief_trace", "stat", "risk_hunks", "verification"),

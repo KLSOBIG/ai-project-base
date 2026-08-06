@@ -639,8 +639,12 @@ class GateTests(unittest.TestCase):
             self.assertIn("预算", content)
             self.assertIn("超限原因", content)
 
+            config_path = self.config_path(target)
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["context"]["coordinator_context_byte_limit"] = 1
+            config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
             brief = json.loads(brief_path.read_text(encoding="utf-8"))
-            brief["context_byte_limit"] = 1
+            brief.pop("context_byte_limit")
             brief_path.write_text(json.dumps(brief, ensure_ascii=False), encoding="utf-8")
             denied_bundle = ".ai/work/denied-coordinator.md"
             over_budget = self.project_tool(
@@ -710,8 +714,12 @@ class GateTests(unittest.TestCase):
             self.assertNotIn("token_cost", metrics)
             self.assertNotIn("price", metrics)
 
+            config_path = self.config_path(target)
+            config = json.loads(config_path.read_text(encoding="utf-8"))
+            config["context"]["coordinator_context_byte_limit"] = 1
+            config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
             brief = json.loads(brief_path.read_text(encoding="utf-8"))
-            brief["context_byte_limit"] = 1
+            brief.pop("context_byte_limit")
             brief_path.write_text(json.dumps(brief, ensure_ascii=False), encoding="utf-8")
             over_budget = self.run_tool(
                 "scripts/benchmark_agent_loop.py",

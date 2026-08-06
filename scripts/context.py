@@ -122,7 +122,20 @@ def build_matches(root: Path, query: str) -> list[Match]:
     return matches
 
 
+def apply_coordinator_budget(root: Path, brief: dict) -> None:
+    context = load_config(root).get("context", {})
+    ceiling = context.get("coordinator_context_byte_limit", 14665)
+    if not isinstance(ceiling, int) or ceiling < 0:
+        raise ValueError("项目 coordinator_context_byte_limit 必须是非负整数。")
+    requested = brief.get("context_byte_limit")
+    if requested is None:
+        brief["context_byte_limit"] = ceiling
+    elif requested != ceiling:
+        raise ValueError("brief context_byte_limit 必须与项目 coordinator_context_byte_limit 一致。")
+
+
 def build_coordinator_bundle(root: Path, brief: dict) -> tuple[list[Path], int]:
+    apply_coordinator_budget(root, brief)
     errors = validate_artifact("brief", brief)
     if errors:
         raise ValueError("；".join(errors))
