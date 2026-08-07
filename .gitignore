@@ -4,6 +4,7 @@ feedback/runs/*
 !feedback/runs/README.md
 
 # AI coding tools: local-only state
+.worktrees/
 .claude/settings.local.json
 .aider.chat.history.md
 .aider.input.history
