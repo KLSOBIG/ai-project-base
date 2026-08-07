@@ -62,28 +62,23 @@ Worker 无权写最终 Manifest 或受保护证据。验证在冻结输入快照
 
 ## 4. 小范围开发顺序
 
-### Phase 0：验证前置门禁
+### Phase 0：Spec Kit 兼容性检查
 
-在任何生产迁移或 Kernel 实现前，先创建独立 `harness-smoke` seed 项目，运行 T1-A、T1-B、T2-A、T2-B 四次 Smoke。A 是当前框架默认流程；B 只改变默认单 Worker、文件交接和一个合并 Reviewer。四臂固定 Host、模型、reasoning effort、seed 和任务文本，采集隐藏验收、端到端时间、输入/缓存/输出 token、请求/实际模型、估算费用和重试次数。无法观测的字段写 `unavailable`，不猜测。
+只做文档和配置映射，不启动多智能体任务，不创建 TaskLedger，不跑四臂实验：
 
-Smoke 为基准隔离例外，可以从同一 seed 创建独立 worktree；生产流程本身不因此引入每任务 worktree。旧 CLI prompt 批次（`.ai-work/harness-smoke/runs-final/`）无原生派发证据，标记为 `invalid`，不代表新的 Smoke 设计。
+- 列出 Spec Kit 的 Constitution、Spec、Plan、Tasks、Workflow 与现有入口的对应关系；
+- 标记必须保留的现有协议、记忆、验证命令和用户自定义 profile；
+- 形成最小文件变更清单、迁移回滚点和验收命令；
+- 若无法在不改变主流程目标的前提下接入，停止，不进入实现。
 
-决策门：B 质量下降即停止；质量相同且时间或费用至少改善 20%、另一项不恶化超过 10% 才进入下一阶段；三项指标均无明显改善则停止。四次 Smoke 只能判断方向，不能宣称普遍性能。
+### Phase 1：最小兼容性改动
 
-### Phase 0.5：冻结基线
+- 只补缺失模板和配置，不覆盖用户自定义 profile、验证命令和记忆；
+- 加入 dry-run、幂等迁移和回滚说明；
+- fresh project 的 quick/full 必须覆盖目标项目单测；
+- 每个改动先有失败验收，再做最小实现，再运行对应 quick/full。
 
-只记录现有流程：上下文字节/字符数、文件数、命令数量、本地墙钟和 Host 证据状态。没有 API 遥测时不得输出 token 或费用结论。
-
-只有 Phase 0 通过决策门且用户确认继续，才执行以下生产设计阶段。
-
-### Phase 1：Spec Kit 兼容性 Spike
-
-- 确认 Spec Kit 的 Constitution、Spec、Plan、Tasks、Workflow 与现有 `adopt.py` 的迁移边界。
-- 只补缺失模板和配置，不覆盖用户自定义 profile、验证命令和记忆。
-- 加入 dry-run、幂等迁移和回滚说明。
-- fresh project 必须能生成一个故意失败的测试，并让 quick/full 都失败。
-
-### Phase 2：Evidence MVP
+### Phase 2：Evidence MVP（仅在 Phase 1 有明确收益后）
 
 - 定义 `brief`、`review-package`、`review`、`receipt` 和 Manifest schema。
 - receipt 绑定 `tree_or_commit` 与验证配置 digest；任一变化都使旧 receipt 失效。
@@ -129,9 +124,7 @@ Evidence MVP 必须全部满足：
 
 ## 7. 正确验证方式
 
-旧 CLI prompt 批次不属于本设计验证，必须标记为 `invalid`，不得用于判断 Spec Kit 或 Kernel。新的 `harness-smoke` 四次 Smoke 是生产改造前的方向门禁，不是生产实现，也不能替代后续三类真实任务的重复验证。
-
-Smoke 通过后，正式优化验证应覆盖三类真实任务：单文件缺陷、跨文件局部功能、失败修复；每类多次交错运行，固定 Host、模型、机器、网络、冷热缓存和 oracle，报告中位数、逐次原始数据、失败/超时/返工和总 makespan。
+之前的 TaskLedger/CLI 四臂实验不属于本开发计划，全部保留为无效历史，不再重新运行，也不用于判断 Spec Kit 或 Kernel。正式验证只针对实际发生的最小改动，记录改动前后上下文字节、命令轮次、验证结果和可观测 Host 事件；没有 API 遥测时不输出 token 或费用结论。
 
 在 API token 或账单不可观测时，报告 `unavailable`，不猜测费用和 token 百分比。
 
@@ -139,6 +132,6 @@ Smoke 通过后，正式优化验证应覆盖三类真实任务：单文件缺�
 
 - 采用方向：Spec Kit + 薄 Evidence/Cost Kernel。
 - 当前状态：只完成设计，不进入实现。
-- 旧 CLI 4 臂批次：无效证据，禁止引用；新的 Smoke 必须按 Phase 0 重新登记并满足决策门。
+- 旧 TaskLedger/CLI 4 臂批次：无效证据，禁止引用，也不重新运行。
 - 当前项目自动入口：已停用；恢复实现前必须重新确认范围、入口和基线。
-- 下一步：恢复入口后先执行 Phase 0 Smoke；未通过决策门，不执行 Spec Kit 迁移或 Kernel 实现。
+- 下一步：恢复入口后先执行 Phase 0 兼容性检查；未确认最小改动清单，不执行 Spec Kit 迁移或 Kernel 实现。
