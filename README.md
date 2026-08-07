@@ -1,5 +1,7 @@
 # AI Project Base
 
+> **已停用：** 本项目不再作为 Agent 框架或模板使用。自动入口已禁用；原因与恢复限制见 [DEPRECATED.md](DEPRECATED.md)。
+
 ## 任务循环基准与 Host E2E
 
 本地基准脚本仅记录上下文字节/字符数、命令墙钟时间和 Host 证据状态：
